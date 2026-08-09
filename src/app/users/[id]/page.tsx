@@ -13,6 +13,12 @@ export default function UserDetailPage() {
 
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  };
 
   if (!user) {
     return (
@@ -34,6 +40,11 @@ export default function UserDetailPage() {
     router.push('/users');
   };
   const handleUnsuspend = () => router.push('/users');
+  const handleResetPassword = () => showToast(`Password reset link sent to ${user.email}.`);
+  const handleDelete = () => {
+    if (!window.confirm(`Delete ${user.full_name ?? user.email}'s account? This cannot be undone.`)) return;
+    router.push('/users');
+  };
 
   return (
     <AdminLayout>
@@ -55,25 +66,43 @@ export default function UserDetailPage() {
               </span>
             </div>
           </div>
-          {user.is_active ? (
+          <div className="flex gap-2 flex-wrap">
             <button
               type="button"
-              onClick={() => setSuspending((v) => !v)}
-              className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer"
-              style={{ borderColor: '#f28b6b', color: '#b3432f', background: suspending ? '#fbe8e6' : '#fff' }}
+              onClick={handleResetPassword}
+              className="px-5 py-2.5 rounded-full text-[13px] font-bold cursor-pointer"
+              style={{ background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }}
             >
-              Suspend / Ban
+              Reset Password
             </button>
-          ) : (
+            {user.is_active ? (
+              <button
+                type="button"
+                onClick={() => setSuspending((v) => !v)}
+                className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer"
+                style={{ borderColor: '#f28b6b', color: '#b3432f', background: suspending ? '#fbe8e6' : '#fff' }}
+              >
+                Suspend / Ban
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleUnsuspend}
+                className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
+                style={{ background: '#1b7a3d' }}
+              >
+                Reinstate
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleUnsuspend}
+              onClick={handleDelete}
               className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
-              style={{ background: '#1b7a3d' }}
+              style={{ background: '#b3432f' }}
             >
-              Reinstate
+              Delete Account
             </button>
-          )}
+          </div>
         </div>
 
         {suspending && (
@@ -156,6 +185,14 @@ export default function UserDetailPage() {
           </div>
         </div>
       </div>
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#1a1a1a] text-white px-5 py-3 rounded-xl shadow-lg">
+          <p className="text-[13.5px] font-semibold" style={{ fontFamily: 'var(--font-inter)' }}>
+            {toast}
+          </p>
+        </div>
+      )}
     </AdminLayout>
   );
 }

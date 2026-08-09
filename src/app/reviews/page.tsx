@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import { MOCK_FLAGGED_REVIEWS } from '@/lib/mock-data';
-import type { FlaggedReview } from '@/types/admin';
+import { TRUST_SIGNAL_DEFS, type FlaggedReview } from '@/types/admin';
 
 function Stars({ rating }: { rating: number }) {
   return (
@@ -17,38 +17,88 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id: string) => void }) {
+function trustTone(score: number) {
+  if (score >= 70) return { bg: '#fbe8e6', fg: '#b3432f', label: 'High risk' };
+  if (score >= 40) return { bg: '#fdf0dd', fg: '#c07a1c', label: 'Medium risk' };
+  return { bg: '#f5f1e8', fg: '#5d5d5a', label: 'Low risk' };
+}
+
+function TrustScoreBadge({ score }: { score: number }) {
+  const tone = trustTone(score);
+  return (
+    <div className="flex items-center gap-2 shrink-0">
+      <div
+        className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-[13px]"
+        style={{ background: tone.bg, color: tone.fg, fontFamily: 'var(--font-inter)' }}
+      >
+        {score}
+      </div>
+      <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: tone.fg, fontFamily: 'var(--font-inter)' }}>
+        {tone.label}
+      </span>
+    </div>
+  );
+}
+
+function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id: string, action: 'keep' | 'remove') => void }) {
   return (
     <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
-      <div className="flex items-center justify-between mb-2">
-        <div>
-          <p className="text-[13.5px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
-            {review.reviewer_name}
-          </p>
-          <p className="text-[12px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+      <div className="flex items-start justify-between gap-4 mb-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="text-[13.5px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
+              {review.reviewer_name}
+            </p>
+            {review.is_verified_booking ? (
+              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full" style={{ background: '#e8f2ec', color: '#146030' }}>
+                Verified Booking
+              </span>
+            ) : (
+              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full" style={{ background: '#f5f1e8', color: '#8a8a85' }}>
+                No Booking Found
+              </span>
+            )}
+          </div>
+          <p className="text-[12px] text-[#8a8a85] mt-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
             on <strong>{review.target_label}</strong> · {new Date(review.created_at).toLocaleDateString()}
           </p>
         </div>
-        <Stars rating={review.rating} />
+        <TrustScoreBadge score={review.trust_score} />
       </div>
+
+      <Stars rating={review.rating} />
 
       <p className="text-[14px] text-[#3d3229] leading-relaxed my-3" style={{ fontFamily: 'var(--font-inter)' }}>
         {review.comment}
       </p>
 
-      <div className="bg-[#fbe8e6] rounded-xl px-4 py-3 mb-4">
-        <p className="text-[12px] font-bold text-[#b3432f] mb-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
-          Flagged by {review.flagged_by_name ?? 'automated signal'}
-        </p>
-        <p className="text-[12.5px] text-[#8a4a41]" style={{ fontFamily: 'var(--font-inter)' }}>
-          {review.flagged_reason ?? 'No reason given'}
-        </p>
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        {review.signals.map((key) => (
+          <span
+            key={key}
+            className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+            style={{ background: '#fdf0dd', color: '#c07a1c', fontFamily: 'var(--font-inter)' }}
+          >
+            {TRUST_SIGNAL_DEFS[key].label}
+          </span>
+        ))}
       </div>
+
+      {review.flagged_by_name && (
+        <div className="bg-[#fbe8e6] rounded-xl px-4 py-3 mb-4">
+          <p className="text-[12px] font-bold text-[#b3432f] mb-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
+            Flagged by {review.flagged_by_name}
+          </p>
+          <p className="text-[12.5px] text-[#8a4a41]" style={{ fontFamily: 'var(--font-inter)' }}>
+            {review.flagged_reason}
+          </p>
+        </div>
+      )}
 
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => onDecide(review.id)}
+          onClick={() => onDecide(review.id, 'keep')}
           className="px-4 py-2 rounded-full text-[12.5px] font-bold text-white cursor-pointer"
           style={{ background: '#1b7a3d' }}
         >
@@ -56,7 +106,7 @@ function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id
         </button>
         <button
           type="button"
-          onClick={() => onDecide(review.id)}
+          onClick={() => onDecide(review.id, 'remove')}
           className="px-4 py-2 rounded-full text-[12.5px] font-bold cursor-pointer"
           style={{ background: '#fff', color: '#b3432f', border: '1px solid #f28b6b' }}
         >
@@ -67,11 +117,31 @@ function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id
   );
 }
 
+type FilterKey = 'all' | 'flagged' | 'auto';
+
 export default function ReviewsPage() {
   const [reviews, setReviews] = useState(MOCK_FLAGGED_REVIEWS);
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [toast, setToast] = useState<string | null>(null);
 
-  const handleDecide = (id: string) => {
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  };
+
+  const handleDecide = (id: string, action: 'keep' | 'remove') => {
     setReviews((prev) => prev.filter((r) => r.id !== id));
+    showToast(action === 'keep' ? 'Review kept.' : 'Review removed.');
+  };
+
+  const filtered = reviews
+    .filter((r) => filter === 'all' || (filter === 'flagged' ? r.flagged_by !== null : r.flagged_by === null))
+    .sort((a, b) => b.trust_score - a.trust_score);
+
+  const counts = {
+    all: reviews.length,
+    flagged: reviews.filter((r) => r.flagged_by !== null).length,
+    auto: reviews.filter((r) => r.flagged_by === null).length,
   };
 
   return (
@@ -82,24 +152,54 @@ export default function ReviewsPage() {
             Reviews &amp; Moderation
           </h1>
           <p className="text-[14px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-            {reviews.length} flagged review{reviews.length === 1 ? '' : 's'} awaiting a decision
+            {reviews.length} review{reviews.length === 1 ? '' : 's'} awaiting a decision · sorted by risk
           </p>
         </div>
 
-        {reviews.length === 0 ? (
+        <div className="flex gap-2 mb-5">
+          {([
+            { key: 'all', label: 'All' },
+            { key: 'flagged', label: 'Operator-Flagged' },
+            { key: 'auto', label: 'Auto-Detected' },
+          ] as { key: FilterKey; label: string }[]).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className="px-4 py-2 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
+              style={
+                filter === tab.key
+                  ? { background: '#1b7a3d', color: '#fff' }
+                  : { background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }
+              }
+            >
+              {tab.label} ({counts[tab.key]})
+            </button>
+          ))}
+        </div>
+
+        {filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#ede8dc] p-10 text-center">
             <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-              Nothing flagged right now.
+              Nothing here right now.
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
-            {reviews.map((r) => (
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {filtered.map((r) => (
               <ReviewCard key={r.id} review={r} onDecide={handleDecide} />
             ))}
           </div>
         )}
       </div>
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#1a1a1a] text-white px-5 py-3 rounded-xl shadow-lg">
+          <p className="text-[13.5px] font-semibold" style={{ fontFamily: 'var(--font-inter)' }}>
+            {toast}
+          </p>
+        </div>
+      )}
     </AdminLayout>
   );
 }

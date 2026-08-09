@@ -72,6 +72,29 @@ export interface UserAccount {
   reviews_count: number;
 }
 
+export type TrustSignalKey =
+  | 'no_verified_booking'
+  | 'review_velocity'
+  | 'duplicate_text'
+  | 'new_account_fast_review'
+  | 'extreme_rating_short_text'
+  | 'prior_moderation_history';
+
+export interface TrustSignal {
+  key: TrustSignalKey;
+  label: string;
+  weight: number;
+}
+
+export const TRUST_SIGNAL_DEFS: Record<TrustSignalKey, { label: string; weight: number }> = {
+  no_verified_booking: { label: 'No verified booking', weight: 50 },
+  review_velocity: { label: 'Rapid-fire reviews (3+ in 24h)', weight: 20 },
+  duplicate_text: { label: 'Duplicate/near-duplicate text', weight: 20 },
+  new_account_fast_review: { label: 'New account, reviewed within 1h', weight: 15 },
+  extreme_rating_short_text: { label: 'Extreme rating + short text', weight: 10 },
+  prior_moderation_history: { label: 'Prior removed review', weight: 25 },
+};
+
 export interface FlaggedReview {
   id: string;
   reviewer_id: string;
@@ -80,9 +103,12 @@ export interface FlaggedReview {
   target_label: string;
   rating: number;
   comment: string;
+  is_verified_booking: boolean;
   flagged_by: string | null;
   flagged_by_name: string | null;
   flagged_reason: string | null;
+  trust_score: number;
+  signals: TrustSignalKey[];
   created_at: string;
 }
 
