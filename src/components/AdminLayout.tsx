@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useRequireAuth } from '@/lib/use-require-auth';
 import { useAuth } from '@/lib/auth-context';
 import { MOCK_STATS } from '@/lib/mock-data';
+import PageTransition from './PageTransition';
 
 interface NavItem {
   label: string;
@@ -268,7 +269,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 min-w-0">{children}</div>
+      <div className="flex-1 min-w-0">
+        <PageTransition>{children}</PageTransition>
+      </div>
     </div>
   );
 }

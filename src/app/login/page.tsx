@@ -1,12 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
 import AuthLayout from '@/components/auth/AuthLayout';
 import AuthCard from '@/components/auth/AuthCard';
 import AuthInput from '@/components/auth/AuthInput';
 import { useAuth } from '@/lib/auth-context';
+
+function CheckIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  );
+}
 
 function EyeOpen() {
   return (
@@ -35,16 +45,37 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const checkRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!success || !cardRef.current || !checkRef.current) return;
+      const tl = gsap.timeline({
+        onComplete: () => router.push('/'),
+      });
+      // Form contents fade out while a success check scales in over the same spot — a
+      // quick, legible "you're in" beat instead of an instant jump to the dashboard.
+      tl.to(cardRef.current, { opacity: 0, duration: 0.18, ease: 'power1.out' })
+        .fromTo(
+          checkRef.current,
+          { scale: 0.4, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 0.32, ease: 'back.out(2.2)' },
+        )
+        .to(checkRef.current, { opacity: 0, duration: 0.18, ease: 'power1.in' }, '+=0.35');
+    },
+    { dependencies: [success] },
+  );
 
   const handleLogin = async () => {
     setError(null);
     setSubmitting(true);
     try {
       await signInWithPassword(email, password);
-      router.push('/');
+      setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to sign in.');
-    } finally {
       setSubmitting(false);
     }
   };
@@ -62,6 +93,7 @@ export default function LoginPage() {
       subtext="Verify operators, moderate reviews, and keep Fernweh Travels running smoothly."
     >
       <AuthCard>
+        <div ref={cardRef} className="relative">
         {/* Logo */}
         <div className="flex justify-center mb-4">
           <Image src="/assets/logo-nav.png" alt="Fernweh" width={44} height={40} className="object-contain" />
@@ -146,6 +178,18 @@ export default function LoginPage() {
         >
           No admin accounts are created here. Contact a super admin if you need access.
         </p>
+        </div>
+
+        {success && (
+          <div
+            ref={checkRef}
+            className="absolute inset-0 flex items-center justify-center opacity-0"
+          >
+            <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: '#f2a93b' }}>
+              <CheckIcon />
+            </div>
+          </div>
+        )}
       </AuthCard>
     </AuthLayout>
   );
