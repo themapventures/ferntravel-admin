@@ -57,3 +57,51 @@ export interface AuditLogEntry {
   reason: string | null;
   created_at: string;
 }
+
+export interface UserAccount {
+  id: string;
+  full_name: string | null;
+  email: string;
+  phone_number: string | null;
+  role: 'customer' | 'operator' | 'admin' | 'developer';
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  bookings_count: number;
+  trails_submitted_count: number;
+  reviews_count: number;
+}
+
+export interface FlaggedReview {
+  id: string;
+  reviewer_id: string;
+  reviewer_name: string;
+  target_type: 'tour_operator' | 'tour';
+  target_label: string;
+  rating: number;
+  comment: string;
+  flagged_by: string | null;
+  flagged_by_name: string | null;
+  flagged_reason: string | null;
+  created_at: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  type: 'tour' | 'trail';
+  is_active: boolean;
+  created_at: string;
+}
+
+export type AdminSubRole = 'super_admin' | 'moderator' | 'support';
+
+export interface AdminAccount {
+  id: string;
+  full_name: string;
+  email: string;
+  admin_sub_role: AdminSubRole;
+  last_active: string;
+  invited_by: string | null;
+}

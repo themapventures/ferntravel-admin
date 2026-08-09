@@ -18,14 +18,14 @@ const OPERATIONS_ITEMS: NavItem[] = [
   { label: 'Dashboard', href: '/', enabled: true },
   { label: 'Verification Queue', href: '/verification', enabled: true, badge: MOCK_STATS.pending_trail_verifications },
   { label: 'Operators', href: '/operators', enabled: true, badge: MOCK_STATS.pending_operator_verifications },
-  { label: 'Users', href: '/users', enabled: false },
-  { label: 'Reviews & Moderation', href: '/reviews', enabled: false, badge: MOCK_STATS.flagged_reviews },
-  { label: 'Categories', href: '/categories', enabled: false },
+  { label: 'Users', href: '/users', enabled: true },
+  { label: 'Reviews & Moderation', href: '/reviews', enabled: true, badge: MOCK_STATS.flagged_reviews },
+  { label: 'Categories', href: '/categories', enabled: true },
 ];
 
 const PLATFORM_ITEMS: NavItem[] = [
-  { label: 'Analytics', href: '/analytics', enabled: false },
-  { label: 'Team & Permissions', href: '/team', enabled: false },
+  { label: 'Analytics', href: '/analytics', enabled: true },
+  { label: 'Team & Permissions', href: '/team', enabled: true },
 ];
 
 function DashboardIcon() {

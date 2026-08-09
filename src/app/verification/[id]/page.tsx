@@ -73,7 +73,7 @@ export default function ReviewSubmissionPage() {
 
   return (
     <AdminLayout>
-      <div className="px-6 md:px-10 py-8 max-w-[820px]">
+      <div className="px-6 md:px-10 py-8">
         <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
             <Link href="/verification" className="text-[12.5px] font-semibold text-[#8a8a85] hover:text-[#3d3229] transition-colors" style={{ fontFamily: 'var(--font-inter)' }}>
@@ -136,127 +136,133 @@ export default function ReviewSubmissionPage() {
           </div>
         )}
 
-        {/* Submitted details */}
-        <div className="bg-white rounded-2xl border border-[#ede8dc] p-6 mb-6">
-          <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-            Submitted Details
-          </h2>
-          <Field label="Name" value={name} editable={editing} onChange={setName} />
-          <div className="mb-4">
-            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
-              Type
-            </label>
-            <p className="text-[14px] text-[#3d3229] bg-[#faf7f2] border border-[#ede8dc] rounded-xl px-4 py-2.5 capitalize" style={{ fontFamily: 'var(--font-inter)' }}>
-              {trail.type}
-            </p>
-          </div>
-          {trail.type === 'trail' && (
-            <>
-              <Field label="Length" value={length ?? ''} editable={editing} onChange={setLength} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 flex flex-col gap-6">
+            {/* Submitted details */}
+            <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
+              <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
+                Submitted Details
+              </h2>
+              <Field label="Name" value={name} editable={editing} onChange={setName} />
               <div className="mb-4">
                 <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
-                  Difficulty
+                  Type
+                </label>
+                <p className="text-[14px] text-[#3d3229] bg-[#faf7f2] border border-[#ede8dc] rounded-xl px-4 py-2.5 capitalize" style={{ fontFamily: 'var(--font-inter)' }}>
+                  {trail.type}
+                </p>
+              </div>
+              {trail.type === 'trail' && (
+                <div className="grid grid-cols-2 gap-4">
+                  <Field label="Length" value={length ?? ''} editable={editing} onChange={setLength} />
+                  <div className="mb-4">
+                    <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                      Difficulty
+                    </label>
+                    {editing ? (
+                      <select
+                        value={difficulty ?? ''}
+                        onChange={(e) => setDifficulty(e.target.value as 'easy' | 'moderate' | 'hard')}
+                        className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors capitalize"
+                        style={{ fontFamily: 'var(--font-inter)' }}
+                      >
+                        <option value="easy">Easy</option>
+                        <option value="moderate">Moderate</option>
+                        <option value="hard">Hard</option>
+                      </select>
+                    ) : (
+                      <p className="text-[14px] text-[#3d3229] bg-[#faf7f2] border border-[#ede8dc] rounded-xl px-4 py-2.5 capitalize" style={{ fontFamily: 'var(--font-inter)' }}>
+                        {difficulty || '—'}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              <Field label="Route from Islamabad/Lahore" value={route ?? ''} editable={editing} onChange={setRoute} />
+              <div>
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                  Description
                 </label>
                 {editing ? (
-                  <select
-                    value={difficulty ?? ''}
-                    onChange={(e) => setDifficulty(e.target.value as 'easy' | 'moderate' | 'hard')}
-                    className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors capitalize"
+                  <textarea
+                    value={description ?? ''}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={3}
+                    className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors resize-none"
                     style={{ fontFamily: 'var(--font-inter)' }}
-                  >
-                    <option value="easy">Easy</option>
-                    <option value="moderate">Moderate</option>
-                    <option value="hard">Hard</option>
-                  </select>
+                  />
                 ) : (
-                  <p className="text-[14px] text-[#3d3229] bg-[#faf7f2] border border-[#ede8dc] rounded-xl px-4 py-2.5 capitalize" style={{ fontFamily: 'var(--font-inter)' }}>
-                    {difficulty || '—'}
+                  <p className="text-[14px] text-[#3d3229] bg-[#faf7f2] border border-[#ede8dc] rounded-xl px-4 py-2.5 leading-relaxed" style={{ fontFamily: 'var(--font-inter)' }}>
+                    {description || '—'}
                   </p>
                 )}
               </div>
-            </>
-          )}
-          <Field label="Route from Islamabad/Lahore" value={route ?? ''} editable={editing} onChange={setRoute} />
-          <div>
-            <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
-              Description
-            </label>
-            {editing ? (
-              <textarea
-                value={description ?? ''}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-                className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors resize-none"
-                style={{ fontFamily: 'var(--font-inter)' }}
-              />
-            ) : (
-              <p className="text-[14px] text-[#3d3229] bg-[#faf7f2] border border-[#ede8dc] rounded-xl px-4 py-2.5 leading-relaxed" style={{ fontFamily: 'var(--font-inter)' }}>
-                {description || '—'}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Photos */}
-        <div className="bg-white rounded-2xl border border-[#ede8dc] p-6 mb-6">
-          <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-            Photos
-          </h2>
-          {trail.photos.length === 0 ? (
-            <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-              No photos submitted.
-            </p>
-          ) : (
-            <div className="flex gap-3">
-              {trail.photos.map((url, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={url} alt="" className="w-24 h-24 object-cover rounded-xl" />
-              ))}
             </div>
-          )}
-        </div>
 
-        {/* Pin location */}
-        <div className="bg-white rounded-2xl border border-[#ede8dc] p-6 mb-6">
-          <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-            Pin Location
-          </h2>
-          <div className="rounded-xl overflow-hidden mb-4 relative h-[220px] bg-[#e8f2ec] flex items-center justify-center">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1b7a3d" strokeWidth="2">
-              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
-            <p className="absolute bottom-3 text-[11.5px] text-[#5d5d5a]" style={{ fontFamily: 'var(--font-inter)' }}>
-              Map preview placeholder — wire up to the real map component later
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Latitude" value={lat} editable={editing} onChange={setLat} />
-            <Field label="Longitude" value={lng} editable={editing} onChange={setLng} />
-          </div>
-        </div>
-
-        {/* Submitter info */}
-        <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
-          <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-            Submitter
-          </h2>
-          <div className="flex items-center gap-3">
-            <div
-              className="w-11 h-11 rounded-full text-white flex items-center justify-center font-bold text-[13px]"
-              style={{ background: '#1b7a3d', fontFamily: 'var(--font-inter)' }}
-            >
-              {trail.uploaded_by_name.slice(0, 2).toUpperCase()}
+            {/* Pin location */}
+            <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
+              <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
+                Pin Location
+              </h2>
+              <div className="rounded-xl overflow-hidden mb-4 relative h-[260px] bg-[#e8f2ec] flex items-center justify-center">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1b7a3d" strokeWidth="2">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+                <p className="absolute bottom-3 text-[11.5px] text-[#5d5d5a]" style={{ fontFamily: 'var(--font-inter)' }}>
+                  Map preview placeholder — wire up to the real map component later
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Latitude" value={lat} editable={editing} onChange={setLat} />
+                <Field label="Longitude" value={lng} editable={editing} onChange={setLng} />
+              </div>
             </div>
-            <div>
-              <p className="text-[14px] font-semibold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
-                {trail.uploaded_by_name}
-              </p>
-              <p className="text-[12.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-                {trail.submitter_approved_count === 0
-                  ? 'First submission — no prior track record'
-                  : `${trail.submitter_approved_count} previously approved submissions`}
-              </p>
+          </div>
+
+          <div className="flex flex-col gap-6">
+            {/* Photos */}
+            <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
+              <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
+                Photos
+              </h2>
+              {trail.photos.length === 0 ? (
+                <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                  No photos submitted.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-3">
+                  {trail.photos.map((url, i) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={i} src={url} alt="" className="w-24 h-24 object-cover rounded-xl" />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Submitter info */}
+            <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
+              <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
+                Submitter
+              </h2>
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-11 h-11 rounded-full text-white flex items-center justify-center font-bold text-[13px] shrink-0"
+                  style={{ background: '#1b7a3d', fontFamily: 'var(--font-inter)' }}
+                >
+                  {trail.uploaded_by_name.slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <p className="text-[14px] font-semibold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    {trail.uploaded_by_name}
+                  </p>
+                  <p className="text-[12.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    {trail.submitter_approved_count === 0
+                      ? 'First submission — no prior track record'
+                      : `${trail.submitter_approved_count} previously approved submissions`}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>

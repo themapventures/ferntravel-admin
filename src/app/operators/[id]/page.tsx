@@ -61,7 +61,7 @@ export default function OperatorDetailPage() {
 
   return (
     <AdminLayout>
-      <div className="px-6 md:px-10 py-8 max-w-[760px]">
+      <div className="px-6 md:px-10 py-8">
         <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
           <div>
             <Link href="/operators" className="text-[12.5px] font-semibold text-[#8a8a85] hover:text-[#3d3229] transition-colors" style={{ fontFamily: 'var(--font-inter)' }}>
@@ -169,59 +169,65 @@ export default function OperatorDetailPage() {
           </div>
         )}
 
-        {/* Business info */}
-        <div className="bg-white rounded-2xl border border-[#ede8dc] p-6 mb-6">
-          <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-            Business Info
-          </h2>
-          <InfoRow label="Bio" value={operator.bio ?? ''} />
-          <div className="grid grid-cols-2 gap-4">
-            <InfoRow label="Region" value={operator.region ?? ''} />
-            <InfoRow label="Service Region" value={operator.service_region ?? ''} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 flex flex-col gap-6">
+            {/* Business info */}
+            <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
+              <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
+                Business Info
+              </h2>
+              <InfoRow label="Bio" value={operator.bio ?? ''} />
+              <div className="grid grid-cols-2 gap-4">
+                <InfoRow label="Region" value={operator.region ?? ''} />
+                <InfoRow label="Service Region" value={operator.service_region ?? ''} />
+              </div>
+            </div>
+
+            {/* Documents (pending only, per spec) */}
+            {isPending && (
+              <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
+                <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
+                  License &amp; Certification Documents
+                </h2>
+                <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                  No documents uploaded for this placeholder record.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4">
+            {/* Stats — approved/suspended only */}
+            {!isPending && (
+              <>
+                <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
+                  <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Tours Completed
+                  </p>
+                  <p className="text-[26px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
+                    {operator.total_tours_completed}
+                  </p>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
+                  <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Passengers Taken
+                  </p>
+                  <p className="text-[26px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
+                    {operator.total_passengers_taken}
+                  </p>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
+                  <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Rating
+                  </p>
+                  <p className="text-[26px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
+                    {operator.rating_avg > 0 ? `${operator.rating_avg} ★` : '—'}
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
-
-        {/* Documents (pending only, per spec) */}
-        {isPending && (
-          <div className="bg-white rounded-2xl border border-[#ede8dc] p-6 mb-6">
-            <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-              License &amp; Certification Documents
-            </h2>
-            <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-              No documents uploaded for this placeholder record.
-            </p>
-          </div>
-        )}
-
-        {/* Stats — approved/suspended only */}
-        {!isPending && (
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
-              <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
-                Tours Completed
-              </p>
-              <p className="text-[22px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
-                {operator.total_tours_completed}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
-              <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
-                Passengers Taken
-              </p>
-              <p className="text-[22px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
-                {operator.total_passengers_taken}
-              </p>
-            </div>
-            <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
-              <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
-                Rating
-              </p>
-              <p className="text-[22px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
-                {operator.rating_avg > 0 ? `${operator.rating_avg} ★` : '—'}
-              </p>
-            </div>
-          </div>
-        )}
       </div>
     </AdminLayout>
   );

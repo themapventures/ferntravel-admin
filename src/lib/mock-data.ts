@@ -1,7 +1,16 @@
 // Placeholder data matching the real backend's response shapes exactly (verified against
 // D:\github repos\fern-backend\src\services\admin.service.js) so wiring this screen up to
 // the real API later is a drop-in swap of these constants for apiFetch() calls, not a rebuild.
-import type { TrailLocation, TourOperator, AdminStats, AuditLogEntry } from '@/types/admin';
+import type {
+  TrailLocation,
+  TourOperator,
+  AdminStats,
+  AuditLogEntry,
+  UserAccount,
+  FlaggedReview,
+  Category,
+  AdminAccount,
+} from '@/types/admin';
 
 export const MOCK_STATS: AdminStats = {
   active_users: 8420,
@@ -229,4 +238,91 @@ export const MOCK_AUDIT_LOG: AuditLogEntry[] = [
     reason: null,
     created_at: '2026-07-19T09:00:00Z',
   },
+];
+
+export const MOCK_USERS: UserAccount[] = [
+  {
+    id: 'u8821',
+    full_name: 'Bilal Ahmed',
+    email: 'bilal.ahmed@example.com',
+    phone_number: '+923001234567',
+    role: 'customer',
+    is_active: true,
+    created_at: '2026-03-14T09:00:00Z',
+    last_login_at: '2026-08-08T09:00:00Z',
+    bookings_count: 4,
+    trails_submitted_count: 0,
+    reviews_count: 2,
+  },
+  {
+    id: 'u4521',
+    full_name: 'Hafiz Abdullah',
+    email: 'hafizabdullahattari3@gmail.com',
+    phone_number: '+923214567890',
+    role: 'customer',
+    is_active: true,
+    created_at: '2026-01-02T09:00:00Z',
+    last_login_at: '2026-08-07T09:00:00Z',
+    bookings_count: 12,
+    trails_submitted_count: 3,
+    reviews_count: 5,
+  },
+  {
+    id: 'u9012',
+    full_name: 'Fake Reviewer',
+    email: 'suspicious.account@example.com',
+    phone_number: null,
+    role: 'customer',
+    is_active: false,
+    created_at: '2026-08-01T09:00:00Z',
+    last_login_at: '2026-08-05T09:00:00Z',
+    bookings_count: 0,
+    trails_submitted_count: 0,
+    reviews_count: 8,
+  },
+];
+
+export const MOCK_FLAGGED_REVIEWS: FlaggedReview[] = [
+  {
+    id: 'r1',
+    reviewer_id: 'u9012',
+    reviewer_name: 'Fake Reviewer',
+    target_type: 'tour_operator',
+    target_label: 'QuickTours PK',
+    rating: 1,
+    comment: 'This is spam content unrelated to the actual tour experience, posted repeatedly across multiple operators.',
+    flagged_by: 'op2',
+    flagged_by_name: 'Skardu Adventures (operator)',
+    flagged_reason: 'Suspected spam / fake review',
+    created_at: '2026-08-08T09:00:00Z',
+  },
+  {
+    id: 'r2',
+    reviewer_id: 'u4521',
+    reviewer_name: 'Hafiz Abdullah',
+    target_type: 'tour_operator',
+    target_label: 'Northern Trails Co.',
+    rating: 2,
+    comment: 'Contains a competitor operator\'s contact info and an unrelated promotional link.',
+    flagged_by: 'op3',
+    flagged_by_name: 'Northern Trails Co. (operator)',
+    flagged_reason: 'Off-topic / promotional content',
+    created_at: '2026-08-09T05:00:00Z',
+  },
+];
+
+export const MOCK_CATEGORIES: Category[] = [
+  { id: 'c1', name: 'Trekking', slug: 'trekking', type: 'tour', is_active: true, created_at: '2025-10-01T09:00:00Z' },
+  { id: 'c2', name: 'Camping', slug: 'camping', type: 'tour', is_active: true, created_at: '2025-10-01T09:00:00Z' },
+  { id: 'c3', name: 'Cultural & Heritage', slug: 'cultural-heritage', type: 'tour', is_active: true, created_at: '2025-10-01T09:00:00Z' },
+  { id: 'c4', name: 'Food', slug: 'food', type: 'tour', is_active: true, created_at: '2025-10-15T09:00:00Z' },
+  { id: 'c5', name: 'Lake', slug: 'lake', type: 'trail', is_active: true, created_at: '2025-10-01T09:00:00Z' },
+  { id: 'c6', name: 'Meadow', slug: 'meadow', type: 'trail', is_active: true, created_at: '2025-10-01T09:00:00Z' },
+  { id: 'c7', name: 'Glacier', slug: 'glacier', type: 'trail', is_active: false, created_at: '2025-11-20T09:00:00Z' },
+];
+
+export const MOCK_ADMIN_TEAM: AdminAccount[] = [
+  { id: 'admin1', full_name: 'Sana Tariq', email: 'sana@fernwehtravels.app', admin_sub_role: 'super_admin', last_active: '2026-08-09T13:30:00Z', invited_by: null },
+  { id: 'admin2', full_name: 'Zeeshan Malik', email: 'zeeshan@fernwehtravels.app', admin_sub_role: 'moderator', last_active: '2026-08-09T08:00:00Z', invited_by: 'admin1' },
+  { id: 'admin3', full_name: 'Mahnoor Iqbal', email: 'mahnoor@fernwehtravels.app', admin_sub_role: 'support', last_active: '2026-08-08T09:00:00Z', invited_by: 'admin1' },
 ];
