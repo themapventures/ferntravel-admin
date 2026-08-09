@@ -240,7 +240,7 @@ export const MOCK_AUDIT_LOG: AuditLogEntry[] = [
   },
 ];
 
-export const MOCK_USERS: UserAccount[] = [
+const NAMED_USERS: UserAccount[] = [
   {
     id: 'u8821',
     full_name: 'Bilal Ahmed',
@@ -248,6 +248,7 @@ export const MOCK_USERS: UserAccount[] = [
     phone_number: '+923001234567',
     role: 'customer',
     is_active: true,
+    auth_provider: 'email',
     created_at: '2026-03-14T09:00:00Z',
     last_login_at: '2026-08-08T09:00:00Z',
     bookings_count: 4,
@@ -261,6 +262,7 @@ export const MOCK_USERS: UserAccount[] = [
     phone_number: '+923214567890',
     role: 'customer',
     is_active: true,
+    auth_provider: 'google',
     created_at: '2026-01-02T09:00:00Z',
     last_login_at: '2026-08-07T09:00:00Z',
     bookings_count: 12,
@@ -274,13 +276,54 @@ export const MOCK_USERS: UserAccount[] = [
     phone_number: null,
     role: 'customer',
     is_active: false,
+    auth_provider: 'email',
     created_at: '2026-08-01T09:00:00Z',
     last_login_at: '2026-08-05T09:00:00Z',
     bookings_count: 0,
     trails_submitted_count: 0,
     reviews_count: 8,
   },
+  {
+    id: 'u5566',
+    full_name: 'Dummy User',
+    email: 'dummy.user@example.com',
+    phone_number: '+923009998877',
+    role: 'customer',
+    is_active: true,
+    auth_provider: 'email',
+    created_at: '2026-08-09T09:00:00Z',
+    last_login_at: '2026-08-09T14:00:00Z',
+    bookings_count: 1,
+    trails_submitted_count: 0,
+    reviews_count: 0,
+  },
 ];
+
+// Generated filler so the Users screen has enough rows to demonstrate real pagination
+// (20/page) and filtering — matches the real listUsers response shape exactly.
+const FIRST_NAMES = ['Ayesha', 'Usman', 'Sara', 'Ali', 'Fatima', 'Hamza', 'Zainab', 'Bilal', 'Mariam', 'Faisal', 'Sana', 'Omar', 'Iqra', 'Kashif', 'Nida'];
+const LAST_NAMES = ['Khan', 'Malik', 'Raza', 'Sheikh', 'Iqbal', 'Butt', 'Chaudhry', 'Baig', 'Qureshi', 'Farooq'];
+const GENERATED_USERS: UserAccount[] = Array.from({ length: 40 }, (_, i) => {
+  const first = FIRST_NAMES[i % FIRST_NAMES.length];
+  const last = LAST_NAMES[(i * 3) % LAST_NAMES.length];
+  const role = i % 11 === 0 ? 'operator' : i % 17 === 0 ? 'admin' : 'customer';
+  return {
+    id: `gen-${i}`,
+    full_name: `${first} ${last}`,
+    email: `${first.toLowerCase()}.${last.toLowerCase()}${i}@example.com`,
+    phone_number: `+9230012${String(10000 + i).slice(-5)}`,
+    role,
+    is_active: i % 13 !== 0,
+    auth_provider: i % 5 === 0 ? 'google' : 'email',
+    created_at: new Date(Date.UTC(2026, 0, 1 + i * 3)).toISOString(),
+    last_login_at: i % 7 === 0 ? null : new Date(Date.UTC(2026, 7, 1 + (i % 9))).toISOString(),
+    bookings_count: i % 6,
+    trails_submitted_count: i % 4 === 0 ? Math.floor(i / 4) % 3 : 0,
+    reviews_count: i % 3,
+  };
+});
+
+export const MOCK_USERS: UserAccount[] = [...NAMED_USERS, ...GENERATED_USERS];
 
 export const MOCK_FLAGGED_REVIEWS: FlaggedReview[] = [
   {

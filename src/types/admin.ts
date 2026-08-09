@@ -65,6 +65,7 @@ export interface UserAccount {
   phone_number: string | null;
   role: 'customer' | 'operator' | 'admin' | 'developer';
   is_active: boolean;
+  auth_provider: 'email' | 'google';
   created_at: string;
   last_login_at: string | null;
   bookings_count: number;
