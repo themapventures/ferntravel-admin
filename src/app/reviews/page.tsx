@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
-import { MOCK_FLAGGED_REVIEWS } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
 import { TRUST_SIGNAL_DEFS, type FlaggedReview } from '@/types/admin';
 
 function Stars({ rating }: { rating: number }) {
@@ -60,7 +60,8 @@ function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id
             )}
           </div>
           <p className="text-[12px] text-[#8a8a85] mt-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
-            on <strong>{review.target_label}</strong> · {new Date(review.created_at).toLocaleDateString()}
+            {review.target_type === 'tour_operator' ? 'Operator review' : 'Trail/location review'} ·{' '}
+            {new Date(review.created_at).toLocaleDateString()}
           </p>
         </div>
         <TrustScoreBadge score={review.trust_score} />
@@ -69,7 +70,7 @@ function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id
       <Stars rating={review.rating} />
 
       <p className="text-[14px] text-[#3d3229] leading-relaxed my-3" style={{ fontFamily: 'var(--font-inter)' }}>
-        {review.comment}
+        {review.comment ?? <span className="text-[#8a8a85] italic">No comment left.</span>}
       </p>
 
       <div className="flex flex-wrap gap-1.5 mb-4">
@@ -120,28 +121,47 @@ function ReviewCard({ review, onDecide }: { review: FlaggedReview; onDecide: (id
 type FilterKey = 'all' | 'flagged' | 'auto';
 
 export default function ReviewsPage() {
-  const [reviews, setReviews] = useState(MOCK_FLAGGED_REVIEWS);
+  const [reviews, setReviews] = useState<FlaggedReview[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    adminApi.listFlaggedReviews().then((rows) => {
+      if (active) {
+        setReviews(rows);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2500);
   };
 
-  const handleDecide = (id: string, action: 'keep' | 'remove') => {
-    setReviews((prev) => prev.filter((r) => r.id !== id));
-    showToast(action === 'keep' ? 'Review kept.' : 'Review removed.');
+  const handleDecide = async (id: string, action: 'keep' | 'remove') => {
+    try {
+      await adminApi.moderateReview(id, action);
+      setReviews((prev) => prev.filter((r) => r.id !== id));
+      showToast(action === 'keep' ? 'Review kept.' : 'Review removed.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to moderate review.');
+    }
   };
 
   const filtered = reviews
-    .filter((r) => filter === 'all' || (filter === 'flagged' ? r.flagged_by !== null : r.flagged_by === null))
+    .filter((r) => filter === 'all' || (filter === 'flagged' ? r.flagged : !r.flagged))
     .sort((a, b) => b.trust_score - a.trust_score);
 
   const counts = {
     all: reviews.length,
-    flagged: reviews.filter((r) => r.flagged_by !== null).length,
-    auto: reviews.filter((r) => r.flagged_by === null).length,
+    flagged: reviews.filter((r) => r.flagged).length,
+    auto: reviews.filter((r) => !r.flagged).length,
   };
 
   return (
@@ -178,7 +198,13 @@ export default function ReviewsPage() {
           ))}
         </div>
 
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-[#ede8dc] p-10 text-center">
+            <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+              Loading…
+            </p>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#ede8dc] p-10 text-center">
             <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
               Nothing here right now.

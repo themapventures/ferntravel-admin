@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminLayout from '@/components/AdminLayout';
 import RowActionsMenu from '@/components/RowActionsMenu';
-import { MOCK_USERS } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
 import type { UserAccount } from '@/types/admin';
 
 function timeAgo(iso: string | null) {
@@ -51,26 +51,28 @@ function CreateAccountModal({ onClose, onCreate }: { onClose: () => void; onCrea
   const [role, setRole] = useState<'customer' | 'operator'>('customer');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!fullName.trim() || !email.trim() || !phone.trim() || password.length < 8) {
       setError('Fill in every field — password must be at least 8 characters.');
       return;
     }
-    onCreate({
-      id: `local-${Date.now()}`,
-      full_name: fullName.trim(),
-      email: email.trim(),
-      phone_number: phone.trim(),
-      role,
-      is_active: true,
-      auth_provider: 'email',
-      created_at: new Date().toISOString(),
-      last_login_at: null,
-      bookings_count: 0,
-      trails_submitted_count: 0,
-      reviews_count: 0,
-    });
+    setSubmitting(true);
+    setError(null);
+    try {
+      const user = await adminApi.createUser({
+        full_name: fullName.trim(),
+        email: email.trim(),
+        phone_number: phone.trim(),
+        role,
+        password,
+      });
+      onCreate(user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create account.');
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -112,19 +114,21 @@ function CreateAccountModal({ onClose, onCreate }: { onClose: () => void; onCrea
         <div className="flex gap-2 mt-5">
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-full text-[13px] font-bold cursor-pointer"
+            className="flex-1 py-2.5 rounded-full text-[13px] font-bold cursor-pointer disabled:opacity-50"
             style={{ background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }}
           >
             Cancel
           </button>
           <button
             type="button"
+            disabled={submitting}
             onClick={handleCreate}
-            className="flex-1 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
+            className="flex-1 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer disabled:opacity-50"
             style={{ background: '#1b7a3d' }}
           >
-            Create Account
+            {submitting ? 'Creating…' : 'Create Account'}
           </button>
         </div>
       </div>
@@ -151,53 +155,102 @@ const PAGE_SIZE = 20;
 
 export default function UsersPage() {
   const router = useRouter();
-  const [users, setUsers] = useState(MOCK_USERS);
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [totalCount, setTotalCount] = useState(0);
+  // Backend pagination is cursor-based (no OFFSET jumps), so we keep a stack of cursors
+  // we've visited — Previous pops the stack, Next pushes the cursor the server just gave us.
+  const [cursorStack, setCursorStack] = useState<(string | null)[]>([null]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('name');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [providerFilter, setProviderFilter] = useState<ProviderFilter>('all');
-  const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const trimmed = search.trim().toLowerCase();
+  const resetToFirstPage = () => {
+    setCursorStack([null]);
+    setPageIndex(0);
+  };
 
-  const filtered = users
-    .filter((u) => !trimmed || (u.full_name ?? '').toLowerCase().includes(trimmed) || u.email.toLowerCase().includes(trimmed) || (u.phone_number ?? '').includes(trimmed))
-    .filter((u) => roleFilter === 'all' || u.role === roleFilter)
-    .filter((u) => statusFilter === 'all' || (statusFilter === 'active' ? u.is_active : !u.is_active))
-    .filter((u) => providerFilter === 'all' || u.auth_provider === providerFilter)
-    .sort((a, b) =>
-      sort === 'name'
-        ? (a.full_name ?? '').localeCompare(b.full_name ?? '')
-        : new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-    );
+  // Debounce the search box so we're not firing a request per keystroke.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      resetToFirstPage();
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  // search/sort/role/status/provider changes reset to page 1 via each control's own
+  // onChange handler below (not an effect — resetToFirstPage() mutates the very cursorStack
+  // this effect depends on, so doing it here would double-fire the fetch on every filter change).
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .listUsers({
+        limit: PAGE_SIZE,
+        cursor: cursorStack[pageIndex] ?? undefined,
+        search: search || undefined,
+        sort,
+        role: roleFilter === 'all' ? undefined : roleFilter,
+        is_active: statusFilter === 'all' ? undefined : statusFilter === 'active' ? 'true' : 'false',
+        auth_provider: providerFilter === 'all' ? undefined : providerFilter,
+      })
+      .then((res) => {
+        if (!active) return;
+        setUsers(res.data);
+        setTotalCount(res.totalCount);
+        setNextCursor(res.nextCursor);
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pageIndex, cursorStack, search, sort, roleFilter, statusFilter, providerFilter]);
 
-  const resetToFirstPage = () => setPage(1);
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const currentPage = pageIndex + 1;
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2500);
   };
 
-  const handleToggleActive = (id: string) => {
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, is_active: !u.is_active } : u)));
-    showToast('Status updated.');
+  const handleToggleActive = async (u: UserAccount) => {
+    try {
+      const updated = u.is_active ? await adminApi.blockUser(u.id) : await adminApi.unblockUser(u.id);
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? updated : x)));
+      showToast(updated.is_active ? 'Account reinstated.' : 'Account suspended.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update status.');
+    }
   };
 
-  const handleResetPassword = (email: string) => {
-    showToast(`Password reset link sent to ${email}.`);
+  const handleResetPassword = async (id: string, email: string) => {
+    try {
+      await adminApi.sendPasswordReset(id);
+      showToast(`Password reset link sent to ${email}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to send reset link.');
+    }
   };
 
-  const handleDelete = (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string) => {
     if (!window.confirm(`Delete ${name}'s account? This cannot be undone.`)) return;
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-    showToast('Account deleted.');
+    try {
+      await adminApi.deleteUser(id);
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      setTotalCount((c) => Math.max(0, c - 1));
+      showToast('Account deleted.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete account.');
+    }
   };
 
   return (
@@ -209,7 +262,7 @@ export default function UsersPage() {
               Users
             </h1>
             <p className="text-[14px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-              {filtered.length} account{filtered.length === 1 ? '' : 's'}
+              {totalCount} account{totalCount === 1 ? '' : 's'}
             </p>
           </div>
           <button
@@ -230,11 +283,8 @@ export default function UsersPage() {
             </svg>
             <input
               type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                resetToFirstPage();
-              }}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search by name, email, or phone…"
               className="w-full bg-white border border-[#ede8dc] rounded-full pl-11 pr-4 py-2.5 text-[13.5px] outline-none focus:border-[#1b7a3d] transition-colors"
               style={{ fontFamily: 'var(--font-inter)' }}
@@ -302,7 +352,13 @@ export default function UsersPage() {
           </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-[#ede8dc] p-10 text-center">
+            <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+              Loading…
+            </p>
+          </div>
+        ) : users.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#ede8dc] p-10 text-center">
             <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
               No matching accounts.
@@ -321,7 +377,7 @@ export default function UsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map((u) => (
+                {users.map((u) => (
                   <tr key={u.id} className="border-b border-[#f5f1e8] last:border-0 hover:bg-[#faf7f2] transition-colors">
                     <td className="px-4 py-3">
                       <p className="text-[13.5px] font-semibold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
@@ -349,10 +405,10 @@ export default function UsersPage() {
                       <RowActionsMenu
                         actions={[
                           { label: 'View Profile', onClick: () => router.push(`/users/${u.id}`) },
-                          { label: 'Reset Password', onClick: () => handleResetPassword(u.email) },
+                          { label: 'Reset Password', onClick: () => handleResetPassword(u.id, u.email) },
                           {
                             label: u.is_active ? 'Suspend Account' : 'Reinstate Account',
-                            onClick: () => handleToggleActive(u.id),
+                            onClick: () => handleToggleActive(u),
                             tone: u.is_active ? 'danger' : 'default',
                           },
                           {
@@ -370,7 +426,7 @@ export default function UsersPage() {
           </div>
         )}
 
-        {filtered.length > 0 && (
+        {!loading && users.length > 0 && (
           <div className="flex items-center justify-between mt-5">
             <p className="text-[13px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
               Page {currentPage} of {totalPages}
@@ -378,8 +434,8 @@ export default function UsersPage() {
             <div className="flex gap-2">
               <button
                 type="button"
-                disabled={currentPage === 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={pageIndex === 0}
+                onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
                 className="px-4 py-2 rounded-full text-[13px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }}
               >
@@ -387,8 +443,16 @@ export default function UsersPage() {
               </button>
               <button
                 type="button"
-                disabled={currentPage === totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={!nextCursor}
+                onClick={() => {
+                  if (!nextCursor) return;
+                  setCursorStack((prev) => {
+                    const next = prev.slice(0, pageIndex + 1);
+                    next.push(nextCursor);
+                    return next;
+                  });
+                  setPageIndex((p) => p + 1);
+                }}
                 className="px-4 py-2 rounded-full text-[13px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }}
               >
@@ -402,9 +466,9 @@ export default function UsersPage() {
       {showCreate && (
         <CreateAccountModal
           onClose={() => setShowCreate(false)}
-          onCreate={(u) => {
-            setUsers((prev) => [u, ...prev]);
+          onCreate={() => {
             setShowCreate(false);
+            resetToFirstPage();
             showToast('Account created.');
           }}
         />

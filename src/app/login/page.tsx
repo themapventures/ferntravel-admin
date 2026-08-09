@@ -96,7 +96,7 @@ export default function LoginPage() {
         <div ref={cardRef} className="relative">
         {/* Logo */}
         <div className="flex justify-center mb-4">
-          <Image src="/assets/logo-nav.png" alt="Fernweh" width={44} height={40} className="object-contain" />
+          <Image src="/assets/logo-nav.png" alt="Fernweh" width={64} height={58} className="object-contain" />
         </div>
 
         {/* Heading */}

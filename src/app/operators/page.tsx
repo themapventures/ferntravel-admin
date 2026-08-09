@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
 import StatusPill from '@/components/StatusPill';
-import { MOCK_OPERATORS } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
+import type { TourOperator, OperatorStatus } from '@/types/admin';
 
-type TabKey = 'all' | 'pending' | 'approved' | 'suspended';
+type TabKey = 'all' | OperatorStatus;
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -27,16 +28,38 @@ function timeAgo(iso: string) {
 export default function OperatorsPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [search, setSearch] = useState('');
+  const [operators, setOperators] = useState<TourOperator[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = MOCK_OPERATORS
+  useEffect(() => {
+    let active = true;
+    // Backend has no "all statuses" filter — fetch each status bucket and merge, since the
+    // list is small enough (tour operators, not customers) that this stays cheap.
+    Promise.all([
+      adminApi.listOperators({ limit: 100, verification_status: 'pending' }),
+      adminApi.listOperators({ limit: 100, verification_status: 'approved' }),
+      adminApi.listOperators({ limit: 100, verification_status: 'rejected' }),
+      adminApi.listOperators({ limit: 100, verification_status: 'suspended' }),
+    ]).then(([pending, approved, rejected, suspended]) => {
+      if (!active) return;
+      setOperators([...pending.data, ...approved.data, ...rejected.data, ...suspended.data]);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = operators
     .filter((o) => activeTab === 'all' || o.verification_status === activeTab)
     .filter((o) => o.operator_name.toLowerCase().includes(search.trim().toLowerCase()));
 
   const counts = {
-    all: MOCK_OPERATORS.length,
-    pending: MOCK_OPERATORS.filter((o) => o.verification_status === 'pending').length,
-    approved: MOCK_OPERATORS.filter((o) => o.verification_status === 'approved').length,
-    suspended: MOCK_OPERATORS.filter((o) => o.verification_status === 'suspended').length,
+    all: operators.length,
+    pending: operators.filter((o) => o.verification_status === 'pending').length,
+    approved: operators.filter((o) => o.verification_status === 'approved').length,
+    rejected: operators.filter((o) => o.verification_status === 'rejected').length,
+    suspended: operators.filter((o) => o.verification_status === 'suspended').length,
   };
 
   return (
@@ -97,14 +120,21 @@ export default function OperatorsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 && (
+              {loading && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Loading…
+                  </td>
+                </tr>
+              )}
+              {!loading && filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
                     No operators match.
                   </td>
                 </tr>
               )}
-              {filtered.map((op) => (
+              {!loading && filtered.map((op) => (
                 <tr key={op.id} className="border-b border-[#f5f1e8] last:border-0 hover:bg-[#faf7f2] transition-colors">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">

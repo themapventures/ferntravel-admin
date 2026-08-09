@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
-import { MOCK_TRAILS } from '@/lib/mock-data';
-import type { VerificationStatus } from '@/types/admin';
+import * as adminApi from '@/lib/admin-api';
+import type { TrailLocation, VerificationStatus } from '@/types/admin';
 
 const TABS: { key: VerificationStatus; label: string }[] = [
   { key: 'pending', label: 'Pending' },
@@ -49,13 +49,29 @@ function TrustTag({ count }: { count: number }) {
 export default function VerificationQueuePage() {
   const [activeTab, setActiveTab] = useState<VerificationStatus>('pending');
   const [search, setSearch] = useState('');
+  const [trails, setTrails] = useState<TrailLocation[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = MOCK_TRAILS
-    .filter((t) => t.verification_status === activeTab)
+  useEffect(() => {
+    let active = true;
+    adminApi.listTrails({ limit: 100, verification_status: activeTab }).then((res) => {
+      if (!active) return;
+      setTrails(res.data);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  useEffect(() => {
+    adminApi.getAdminStats().then((s) => setPendingCount(s.pending_trail_verifications));
+  }, []);
+
+  const filtered = trails
     .filter((t) => t.name.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-
-  const pendingCount = MOCK_TRAILS.filter((t) => t.verification_status === 'pending').length;
 
   return (
     <AdminLayout>
@@ -85,7 +101,10 @@ export default function VerificationQueuePage() {
             <button
               key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => {
+                setLoading(true);
+                setActiveTab(tab.key);
+              }}
               className="px-4 py-2 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
               style={
                 activeTab === tab.key
@@ -116,14 +135,21 @@ export default function VerificationQueuePage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 && (
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Loading…
+                  </td>
+                </tr>
+              )}
+              {!loading && filtered.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
                     No {activeTab} submissions.
                   </td>
                 </tr>
               )}
-              {filtered.map((trail) => (
+              {!loading && filtered.map((trail) => (
                 <tr key={trail.id} className="border-b border-[#f5f1e8] last:border-0 hover:bg-[#faf7f2] transition-colors">
                   <td className="px-4 py-3">
                     <div className="w-10 h-10 rounded-lg bg-[#e8f2ec] flex items-center justify-center text-[#1b7a3d]">
@@ -148,7 +174,7 @@ export default function VerificationQueuePage() {
                     {timeAgo(trail.created_at)}
                   </td>
                   <td className="px-4 py-3">
-                    <TrustTag count={trail.submitter_approved_count} />
+                    <TrustTag count={trail.submitter_stats.approved_count} />
                   </td>
                   <td className="px-4 py-3 text-right">
                     <Link

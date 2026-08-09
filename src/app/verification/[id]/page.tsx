@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
 import PinMap from '@/components/PinMap';
-import { MOCK_TRAILS } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
+import type { TrailLocation } from '@/types/admin';
 
 function Field({ label, value, editable, onChange }: { label: string; value: string; editable: boolean; onChange: (v: string) => void }) {
   return (
@@ -33,20 +34,65 @@ function Field({ label, value, editable, onChange }: { label: string; value: str
 export default function ReviewSubmissionPage() {
   const params = useParams();
   const router = useRouter();
-  const trail = MOCK_TRAILS.find((t) => t.id === params.id);
+  const trailId = params.id as string;
+
+  const [trail, setTrail] = useState<TrailLocation | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [name, setName] = useState(trail?.name ?? '');
-  const [length, setLength] = useState(trail?.length_distance ?? '');
-  const [difficulty, setDifficulty] = useState(trail?.difficulty_level ?? '');
-  const [route, setRoute] = useState(trail?.route_from_islamabad_lahore ?? '');
-  const [description, setDescription] = useState(trail?.description ?? '');
-  const [lat, setLat] = useState(String(trail?.coordinates.lat ?? ''));
-  const [lng, setLng] = useState(String(trail?.coordinates.lng ?? ''));
+  const [name, setName] = useState('');
+  const [length, setLength] = useState('');
+  const [difficulty, setDifficulty] = useState('');
+  const [route, setRoute] = useState('');
+  const [description, setDescription] = useState('');
+  const [lat, setLat] = useState('');
+  const [lng, setLng] = useState('');
 
-  if (!trail) {
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .getTrail(trailId)
+      .then((t) => {
+        if (!active) return;
+        setTrail(t);
+        setName(t.name);
+        setLength(t.length_distance ?? '');
+        setDifficulty(t.difficulty_level ?? '');
+        setRoute(t.route_from_islamabad_lahore ?? '');
+        setDescription(t.description ?? '');
+        setLat(String(t.coordinates.lat));
+        setLng(String(t.coordinates.lng));
+        setLoading(false);
+      })
+      .catch(() => {
+        if (active) {
+          setNotFound(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [trailId]);
+
+  if (loading) {
+    return (
+      <AdminLayout>
+        <div className="px-6 md:px-10 py-8">
+          <p className="text-[14px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+            Loading…
+          </p>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  if (notFound || !trail) {
     return (
       <AdminLayout>
         <div className="px-6 md:px-10 py-8">
@@ -61,15 +107,49 @@ export default function ReviewSubmissionPage() {
     );
   }
 
-  const handleApprove = () => {
-    // Placeholder — no backend call yet, per instruction.
-    router.push('/verification');
+  const handleApprove = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await adminApi.approveTrail(trail.id);
+      router.push('/verification');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to approve.');
+      setSaving(false);
+    }
   };
 
-  const handleReject = () => {
+  const handleReject = async () => {
     if (!rejectReason.trim()) return;
-    // Placeholder — no backend call yet, per instruction.
-    router.push('/verification');
+    setSaving(true);
+    setError(null);
+    try {
+      await adminApi.rejectTrail(trail.id, rejectReason.trim());
+      router.push('/verification');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reject.');
+      setSaving(false);
+    }
+  };
+
+  const handleSaveEdits = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await adminApi.editTrail(trail.id, {
+        name,
+        length_distance: length || null,
+        difficulty_level: difficulty || null,
+        route_from_islamabad_lahore: route || null,
+        description: description || null,
+        coordinates: { lat: Number(lat), lng: Number(lng) },
+      });
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save edits.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -87,30 +167,39 @@ export default function ReviewSubmissionPage() {
           <div className="flex gap-2">
             <button
               type="button"
+              disabled={saving}
               onClick={() => setRejecting((v) => !v)}
-              className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer disabled:opacity-50"
               style={{ borderColor: '#f28b6b', color: '#b3432f', background: rejecting ? '#fbe8e6' : '#fff' }}
             >
               Reject
             </button>
             <button
               type="button"
-              onClick={() => setEditing((v) => !v)}
-              className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer"
+              disabled={saving}
+              onClick={() => (editing ? handleSaveEdits() : setEditing(true))}
+              className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer disabled:opacity-50"
               style={{ borderColor: '#ede8dc', color: '#3d3229', background: editing ? '#f5f1e8' : '#fff' }}
             >
-              {editing ? 'Done Editing' : 'Edit'}
+              {editing ? (saving ? 'Saving…' : 'Save Edits') : 'Edit'}
             </button>
             <button
               type="button"
+              disabled={saving}
               onClick={handleApprove}
-              className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
+              className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer disabled:opacity-50"
               style={{ background: '#1b7a3d' }}
             >
-              Approve
+              {saving ? 'Working…' : 'Approve'}
             </button>
           </div>
         </div>
+
+        {error && (
+          <p className="text-[13px] mb-4" style={{ color: '#b3432f', fontFamily: 'var(--font-inter)' }}>
+            {error}
+          </p>
+        )}
 
         {rejecting && (
           <div className="bg-white rounded-2xl border border-[#f28b6b] p-5 mb-6">
@@ -271,9 +360,9 @@ export default function ReviewSubmissionPage() {
                     {trail.uploaded_by_name}
                   </p>
                   <p className="text-[12.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-                    {trail.submitter_approved_count === 0
+                    {trail.submitter_stats.approved_count === 0
                       ? 'First submission — no prior track record'
-                      : `${trail.submitter_approved_count} previously approved submissions`}
+                      : `${trail.submitter_stats.approved_count} previously approved submissions`}
                   </p>
                 </div>
               </div>

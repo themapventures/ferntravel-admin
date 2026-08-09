@@ -1,11 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { useRequireAuth } from '@/lib/use-require-auth';
 import { useAuth } from '@/lib/auth-context';
-import { MOCK_STATS } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
 import PageTransition from './PageTransition';
 
 interface NavItem {
@@ -15,14 +16,28 @@ interface NavItem {
   badge?: number;
 }
 
-const OPERATIONS_ITEMS: NavItem[] = [
-  { label: 'Dashboard', href: '/', enabled: true },
-  { label: 'Verification Queue', href: '/verification', enabled: true, badge: MOCK_STATS.pending_trail_verifications },
-  { label: 'Operators', href: '/operators', enabled: true, badge: MOCK_STATS.pending_operator_verifications },
-  { label: 'Users', href: '/users', enabled: true },
-  { label: 'Reviews & Moderation', href: '/reviews', enabled: true, badge: MOCK_STATS.flagged_reviews },
-  { label: 'Categories', href: '/categories', enabled: true },
-];
+function useSidebarBadges() {
+  const [pendingTrails, setPendingTrails] = useState(0);
+  const [pendingOperators, setPendingOperators] = useState(0);
+  const [flaggedReviews, setFlaggedReviews] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    adminApi.getAdminStats().then((s) => {
+      if (!active) return;
+      setPendingTrails(s.pending_trail_verifications);
+      setPendingOperators(s.pending_operator_verifications);
+    });
+    adminApi.listFlaggedReviews().then((rows) => {
+      if (active) setFlaggedReviews(rows.length);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return { pendingTrails, pendingOperators, flaggedReviews };
+}
 
 const PLATFORM_ITEMS: NavItem[] = [
   { label: 'Analytics', href: '/analytics', enabled: true },
@@ -198,6 +213,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const badges = useSidebarBadges();
+
+  const operationsItems: NavItem[] = [
+    { label: 'Dashboard', href: '/', enabled: true },
+    { label: 'Verification Queue', href: '/verification', enabled: true, badge: badges.pendingTrails },
+    { label: 'Operators', href: '/operators', enabled: true, badge: badges.pendingOperators },
+    { label: 'Users', href: '/users', enabled: true },
+    { label: 'Reviews & Moderation', href: '/reviews', enabled: true, badge: badges.flaggedReviews },
+    { label: 'Categories', href: '/categories', enabled: true },
+  ];
 
   if (loading || !user) {
     return (
@@ -236,7 +261,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 pt-3">
-          <NavGroup label="Operations" items={OPERATIONS_ITEMS} pathname={pathname} />
+          <NavGroup label="Operations" items={operationsItems} pathname={pathname} />
           <NavGroup label="Platform" items={PLATFORM_ITEMS} pathname={pathname} />
         </div>
 

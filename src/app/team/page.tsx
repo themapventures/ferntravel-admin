@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
-import { MOCK_ADMIN_TEAM, MOCK_AUDIT_LOG } from '@/lib/mock-data';
-import type { AdminSubRole } from '@/types/admin';
+import RowActionsMenu from '@/components/RowActionsMenu';
+import * as adminApi from '@/lib/admin-api';
+import type { AdminAccount, AdminSubRole, AuditLogEntry } from '@/types/admin';
 
 const ROLE_LABEL: Record<AdminSubRole, string> = {
   super_admin: 'Super Admin',
@@ -28,44 +29,94 @@ function timeAgo(iso: string) {
 }
 
 const ACTION_VERB: Record<string, string> = {
-  approve: 'approved',
-  reject: 'rejected',
-  suspend: 'suspended',
-  reinstate: 'reinstated',
-  view: 'looked up',
-  invite: 'invited',
-  remove: 'removed',
-  edit: 'edited',
+  'operator.approved': 'approved operator',
+  'operator.rejected': 'rejected operator',
+  'operator.suspended': 'suspended operator',
+  'operator.reinstated': 'reinstated operator',
+  'trail.approved': 'approved trail/location',
+  'trail.rejected': 'rejected trail/location',
+  'trail.edited': 'edited trail/location',
+  'user.blocked': 'suspended user',
+  'user.unblocked': 'reinstated user',
+  'user.deleted': 'deleted user',
+  'user.created': 'created a new account',
+  'user.password_reset_sent': 'sent a password reset to',
+  'admin.created': 'created a new admin',
+  'admin.invited': 'invited an admin',
+  'admin.role_changed': 'changed an admin role',
+  'category.created': 'created category',
+  'category.updated': 'updated category',
+  'category.deactivated': 'deactivated category',
+  'review.moderated': 'moderated a review',
 };
 
+function describeEntry(entry: AuditLogEntry) {
+  const verb = ACTION_VERB[entry.action] ?? entry.action;
+  const meta = entry.metadata as { email?: string; name?: string; slug?: string } | null;
+  const label = meta?.email ?? meta?.name ?? meta?.slug ?? (entry.target_id ? `#${entry.target_id.slice(0, 8)}` : '');
+  return { verb, label };
+}
+
 export default function TeamPage() {
-  const [team, setTeam] = useState(MOCK_ADMIN_TEAM);
+  const [team, setTeam] = useState<AdminAccount[]>([]);
+  const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showInvite, setShowInvite] = useState(false);
+  const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
+  const [invitePhone, setInvitePhone] = useState('');
+  const [invitePassword, setInvitePassword] = useState('');
   const [inviteRole, setInviteRole] = useState<AdminSubRole>('moderator');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const handleInvite = () => {
-    const trimmed = inviteEmail.trim();
-    if (!trimmed) return;
-    if (team.some((m) => m.email === trimmed)) {
-      setError('This person is already on the team.');
+  const refresh = () => {
+    Promise.all([adminApi.listAdminTeam(), adminApi.getAuditLog({ limit: 10 })]).then(([members, audit]) => {
+      setTeam(members);
+      setAuditLog(audit.data);
+      setLoading(false);
+    });
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const handleInvite = async () => {
+    if (!inviteName.trim() || !inviteEmail.trim() || !invitePhone.trim() || invitePassword.length < 8) {
+      setError('Fill in every field — password must be at least 8 characters.');
       return;
     }
-    setTeam((prev) => [
-      ...prev,
-      {
-        id: `local-${Date.now()}`,
-        full_name: trimmed.split('@')[0],
-        email: trimmed,
-        admin_sub_role: inviteRole,
-        last_active: new Date().toISOString(),
-        invited_by: 'you',
-      },
-    ]);
-    setInviteEmail('');
+    setSaving(true);
     setError(null);
-    setShowInvite(false);
+    try {
+      await adminApi.createAdminUser({
+        full_name: inviteName.trim(),
+        email: inviteEmail.trim(),
+        phone_number: invitePhone.trim(),
+        password: invitePassword,
+        admin_sub_role: inviteRole,
+      });
+      setInviteName('');
+      setInviteEmail('');
+      setInvitePhone('');
+      setInvitePassword('');
+      setShowInvite(false);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create admin.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleChangeRole = async (member: AdminAccount, role: AdminSubRole) => {
+    try {
+      await adminApi.changeAdminRole(member.id, role);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to change role.');
+    }
   };
 
   const roleCounts = {
@@ -92,17 +143,29 @@ export default function TeamPage() {
             className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
             style={{ background: '#1b7a3d' }}
           >
-            {showInvite ? 'Cancel' : '+ Invite Team Member'}
+            {showInvite ? 'Cancel' : '+ Create Admin Account'}
           </button>
         </div>
 
         {showInvite && (
           <div className="bg-white rounded-2xl border border-[#ede8dc] p-5 mb-6">
             <p className="text-[12.5px] text-[#8a8a85] mb-3" style={{ fontFamily: 'var(--font-inter)' }}>
-              This platform has no self-registration for admins — the person must already have a Fernweh account.
+              Creates a brand-new admin account directly — no email confirmation needed, since you&apos;re vouching for it.
             </p>
-            <div className="flex items-end gap-3 flex-wrap">
-              <div className="flex-1 min-w-[220px]">
+            <div className="grid grid-cols-2 gap-3 mb-3">
+              <div>
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors"
+                  style={{ fontFamily: 'var(--font-inter)' }}
+                />
+              </div>
+              <div>
                 <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
                   Email
                 </label>
@@ -115,6 +178,34 @@ export default function TeamPage() {
                   style={{ fontFamily: 'var(--font-inter)' }}
                 />
               </div>
+              <div>
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                  Phone
+                </label>
+                <input
+                  type="text"
+                  value={invitePhone}
+                  onChange={(e) => setInvitePhone(e.target.value)}
+                  placeholder="+923001234567"
+                  className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors"
+                  style={{ fontFamily: 'var(--font-inter)' }}
+                />
+              </div>
+              <div>
+                <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                  Temporary Password
+                </label>
+                <input
+                  type="password"
+                  value={invitePassword}
+                  onChange={(e) => setInvitePassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                  className="w-full bg-[#f5f1e8] border border-[#ede8dc] rounded-xl px-4 py-2.5 text-[14px] text-[#3d3229] outline-none focus:border-[#1b7a3d] transition-colors"
+                  style={{ fontFamily: 'var(--font-inter)' }}
+                />
+              </div>
+            </div>
+            <div className="flex items-end gap-3 flex-wrap">
               <div>
                 <label className="block text-[11.5px] font-bold uppercase tracking-wider text-[#8a8a85] mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
                   Role
@@ -132,12 +223,12 @@ export default function TeamPage() {
               </div>
               <button
                 type="button"
-                disabled={!inviteEmail.trim()}
+                disabled={saving}
                 onClick={handleInvite}
                 className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer disabled:opacity-50"
                 style={{ background: '#1b7a3d' }}
               >
-                Invite
+                {saving ? 'Creating…' : 'Create Account'}
               </button>
             </div>
             {error && (
@@ -166,8 +257,16 @@ export default function TeamPage() {
               </tr>
             </thead>
             <tbody>
-              {team.map((member) => {
-                const tone = ROLE_TONE[member.admin_sub_role];
+              {loading && (
+                <tr>
+                  <td colSpan={4} className="px-6 py-10 text-center text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Loading…
+                  </td>
+                </tr>
+              )}
+              {!loading && team.map((member) => {
+                const tone = member.admin_sub_role ? ROLE_TONE[member.admin_sub_role] : { bg: '#f5f1e8', fg: '#8a8a85' };
+                const initials = (member.full_name ?? member.email).slice(0, 2).toUpperCase();
                 return (
                   <tr key={member.id} className="border-b border-[#f5f1e8] last:border-0 hover:bg-[#faf7f2] transition-colors">
                     <td className="px-6 py-3">
@@ -176,11 +275,11 @@ export default function TeamPage() {
                           className="w-8 h-8 rounded-full text-white flex items-center justify-center font-bold text-[11px] shrink-0"
                           style={{ background: '#1b7a3d', fontFamily: 'var(--font-inter)' }}
                         >
-                          {member.full_name.slice(0, 2).toUpperCase()}
+                          {initials}
                         </div>
                         <div>
                           <p className="text-[13.5px] font-semibold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
-                            {member.full_name}
+                            {member.full_name ?? 'Unnamed'}
                           </p>
                           <p className="text-[12px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
                             {member.email}
@@ -193,20 +292,21 @@ export default function TeamPage() {
                         className="text-[11.5px] font-bold px-2.5 py-1 rounded-full"
                         style={{ background: tone.bg, color: tone.fg, fontFamily: 'var(--font-inter)' }}
                       >
-                        {ROLE_LABEL[member.admin_sub_role]}
+                        {member.admin_sub_role ? ROLE_LABEL[member.admin_sub_role] : 'Unassigned'}
                       </span>
                     </td>
                     <td className="px-6 py-3 text-[13px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-                      {timeAgo(member.last_active)}
+                      {member.last_active ? timeAgo(member.last_active) : 'Never'}
                     </td>
                     <td className="px-6 py-3 text-right">
-                      <button
-                        type="button"
-                        className="text-[12.5px] font-bold px-4 py-1.5 rounded-full cursor-pointer"
-                        style={{ background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }}
-                      >
-                        Manage
-                      </button>
+                      <RowActionsMenu
+                        actions={(['super_admin', 'moderator', 'support'] as AdminSubRole[])
+                          .filter((role) => role !== member.admin_sub_role)
+                          .map((role) => ({
+                            label: `Make ${ROLE_LABEL[role]}`,
+                            onClick: () => handleChangeRole(member, role),
+                          }))}
+                      />
                     </td>
                   </tr>
                 );
@@ -221,17 +321,24 @@ export default function TeamPage() {
             Audit Log (recent)
           </h2>
           <div className="flex flex-col divide-y divide-[#ede8dc]">
-            {MOCK_AUDIT_LOG.map((entry) => (
-              <div key={entry.id} className="py-2.5">
-                <p className="text-[13px] text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
-                  <strong>{entry.actor_name}</strong> {ACTION_VERB[entry.action] ?? entry.action} <strong>{entry.target_label}</strong>
-                  {entry.reason && <span className="text-[#8a8a85]"> — &ldquo;{entry.reason}&rdquo;</span>}
-                </p>
-                <p className="text-[11.5px] text-[#8a8a85] mt-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
-                  {timeAgo(entry.created_at)}
-                </p>
-              </div>
-            ))}
+            {auditLog.length === 0 && (
+              <p className="text-[13.5px] text-[#8a8a85] py-2" style={{ fontFamily: 'var(--font-inter)' }}>
+                No admin activity yet.
+              </p>
+            )}
+            {auditLog.map((entry) => {
+              const { verb, label } = describeEntry(entry);
+              return (
+                <div key={entry.id} className="py-2.5">
+                  <p className="text-[13px] text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    {verb} {label && <strong>{label}</strong>}
+                  </p>
+                  <p className="text-[11.5px] text-[#8a8a85] mt-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                    {timeAgo(entry.created_at)}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
 

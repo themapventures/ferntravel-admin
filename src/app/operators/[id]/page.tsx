@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
 import StatusPill from '@/components/StatusPill';
-import { MOCK_OPERATORS } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
+import type { TourOperator } from '@/types/admin';
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -23,13 +24,52 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export default function OperatorDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const operator = MOCK_OPERATORS.find((o) => o.id === params.id);
+  const operatorId = params.id as string;
+
+  const [operator, setOperator] = useState<TourOperator | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [rejecting, setRejecting] = useState(false);
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState('');
 
-  if (!operator) {
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .getOperator(operatorId)
+      .then((op) => {
+        if (active) {
+          setOperator(op);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setNotFound(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [operatorId]);
+
+  if (loading) {
+    return (
+      <AdminLayout>
+        <div className="px-6 md:px-10 py-8">
+          <p className="text-[14px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+            Loading…
+          </p>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  if (notFound || !operator) {
     return (
       <AdminLayout>
         <div className="px-6 md:px-10 py-8">
@@ -48,16 +88,28 @@ export default function OperatorDetailPage() {
   const isApproved = operator.verification_status === 'approved';
   const isSuspended = operator.verification_status === 'suspended';
 
-  const handleApprove = () => router.push('/operators');
+  const run = async (action: () => Promise<TourOperator>) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await action();
+      router.push('/operators');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Action failed.');
+      setSaving(false);
+    }
+  };
+
+  const handleApprove = () => run(() => adminApi.approveOperator(operator.id));
   const handleReject = () => {
     if (!reason.trim()) return;
-    router.push('/operators');
+    run(() => adminApi.rejectOperator(operator.id, reason.trim()));
   };
   const handleSuspend = () => {
     if (!reason.trim()) return;
-    router.push('/operators');
+    run(() => adminApi.suspendOperator(operator.id, reason.trim()));
   };
-  const handleReinstate = () => router.push('/operators');
+  const handleReinstate = () => run(() => adminApi.reinstateOperator(operator.id));
 
   return (
     <AdminLayout>
@@ -80,27 +132,30 @@ export default function OperatorDetailPage() {
               <>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => setRejecting((v) => !v)}
-                  className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer"
+                  className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer disabled:opacity-50"
                   style={{ borderColor: '#f28b6b', color: '#b3432f', background: rejecting ? '#fbe8e6' : '#fff' }}
                 >
                   Reject
                 </button>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={handleApprove}
-                  className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
+                  className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer disabled:opacity-50"
                   style={{ background: '#1b7a3d' }}
                 >
-                  Approve
+                  {saving ? 'Working…' : 'Approve'}
                 </button>
               </>
             )}
             {isApproved && (
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setSuspending((v) => !v)}
-                className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-full text-[13px] font-bold border transition-colors cursor-pointer disabled:opacity-50"
                 style={{ borderColor: '#f28b6b', color: '#b3432f', background: suspending ? '#fbe8e6' : '#fff' }}
               >
                 Suspend
@@ -109,15 +164,22 @@ export default function OperatorDetailPage() {
             {isSuspended && (
               <button
                 type="button"
+                disabled={saving}
                 onClick={handleReinstate}
-                className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer"
+                className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer disabled:opacity-50"
                 style={{ background: '#1b7a3d' }}
               >
-                Reinstate
+                {saving ? 'Working…' : 'Reinstate'}
               </button>
             )}
           </div>
         </div>
+
+        {error && (
+          <p className="text-[13px] mb-4" style={{ color: '#b3432f', fontFamily: 'var(--font-inter)' }}>
+            {error}
+          </p>
+        )}
 
         {rejecting && (
           <div className="bg-white rounded-2xl border border-[#f28b6b] p-5 mb-6">

@@ -2,68 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
-
-// 90 days of daily active users — mock traffic with a realistic weekly pattern (weekend dips)
-// plus gentle upward drift, matching the "▲ 6% this month" MAU trend shown above it. The
-// 7/15/30/90-day filter just slices the most recent N entries from this same series, so the
-// numbers stay consistent no matter which range is selected.
-const TRAFFIC_DAYS = 90;
-
-function buildDailySeries(base: number, noisePhase: number) {
-  return Array.from({ length: TRAFFIC_DAYS }, (_, i) => {
-    const day = i + 1;
-    const weekday = day % 7;
-    const weekendDip = weekday === 0 || weekday === 6 ? 0.78 : 1;
-    const drift = 1 + (i / (TRAFFIC_DAYS - 1)) * 0.35;
-    const noise = 0.9 + Math.sin(i * 1.7 + noisePhase) * 0.08 + (i % 3 === 0 ? 0.05 : 0);
-    const daysAgo = TRAFFIC_DAYS - 1 - i;
-    const date = new Date();
-    date.setDate(date.getDate() - daysAgo);
-    return {
-      date: date.toISOString().slice(0, 10),
-      value: Math.round(base * weekendDip * drift * noise),
-    };
-  });
-}
-
-// Daily active users — matches the "▲ 6% this month" MAU trend shown above it. The
-// 7/15/30/90-day filter just slices the most recent N entries from this same series, so the
-// numbers stay consistent no matter which range is selected.
-const DAILY_TRAFFIC = buildDailySeries(780, 0);
-// Daily new signups — same shape/pattern, smaller scale, offset noise phase so it doesn't
-// look like a scaled copy of the traffic series.
-const DAILY_SIGNUPS = buildDailySeries(42, 1.4);
+import * as adminApi from '@/lib/admin-api';
+import type { DailySeriesPoint, TopDestination, TopOperator } from '@/lib/admin-api';
 
 const RANGE_OPTIONS = [7, 15, 30, 90] as const;
 
-const TOP_DESTINATIONS = [
-  { name: 'Fairy Meadows', value: 142 },
-  { name: 'Hunza Valley', value: 118 },
-  { name: 'Skardu', value: 96 },
-  { name: 'Naran & Kaghan', value: 74 },
-  { name: 'Deosai Plains', value: 51 },
-];
-
-const TOP_OPERATORS = [
-  { name: 'Skardu Adventures', value: 86 },
-  { name: 'Northern Trails Co.', value: 64 },
-  { name: 'Hunza Explorers', value: 51 },
-];
-
-const FUNNEL = [
-  { name: 'Viewed', value: 24800 },
-  { name: 'Signed up', value: 8420 },
-  { name: 'Viewed detail', value: 6100 },
-  { name: 'Booked', value: 1340 },
-];
-
-const TOP_PINS = [
-  { name: 'Fairy Meadows Trail', value: 3200 },
-  { name: 'Attabad Lake Viewpoint', value: 2650 },
-  { name: 'Deosai National Park', value: 2100 },
-];
-
-function MetricCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-white rounded-2xl border border-[#ede8dc] p-5">
       <p className="text-[11px] font-semibold text-[#8a8a85] uppercase tracking-wider mb-1.5" style={{ fontFamily: 'var(--font-inter)' }}>
@@ -72,11 +16,6 @@ function MetricCard({ label, value, sub }: { label: string; value: string; sub?:
       <p className="text-[26px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
         {value}
       </p>
-      {sub && (
-        <p className="text-[12px] font-semibold text-[#1b7a3d] mt-1" style={{ fontFamily: 'var(--font-inter)' }}>
-          {sub}
-        </p>
-      )}
     </div>
   );
 }
@@ -92,13 +31,21 @@ function BarChart({
 }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const [grown, setGrown] = useState(false);
-  const max = Math.max(...items.map((i) => i.value));
+  const max = Math.max(1, ...items.map((i) => i.value));
   const chartHeight = 180;
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setGrown(true));
     return () => cancelAnimationFrame(id);
   }, []);
+
+  if (items.length === 0) {
+    return (
+      <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>
+        No data yet.
+      </p>
+    );
+  }
 
   return (
     <div>
@@ -165,7 +112,7 @@ function TrafficChart({
   gradientId,
   valueLabel = 'users',
 }: {
-  data: { date: string; value: number }[];
+  data: DailySeriesPoint[];
   color?: string;
   gradientId: string;
   valueLabel?: string;
@@ -181,12 +128,25 @@ function TrafficChart({
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setDrawn(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  if (data.length === 0) {
+    return (
+      <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>
+        No data yet.
+      </p>
+    );
+  }
+
   const max = Math.max(...data.map((d) => d.value));
   const min = Math.min(...data.map((d) => d.value));
   const range = max - min || 1;
 
   const points = data.map((d, i) => {
-    const x = padLeft + (i / (data.length - 1)) * plotW;
+    const x = padLeft + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
     const y = padTop + plotH - ((d.value - min) / range) * plotH;
     return { x, y, v: d.value, date: d.date };
   });
@@ -196,11 +156,6 @@ function TrafficChart({
 
   const gridLines = 4;
   const active = hoverIndex !== null ? points[hoverIndex] : null;
-
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
 
   return (
     <div className="relative">
@@ -285,8 +240,43 @@ function TrafficChart({
 
 export default function AnalyticsPage() {
   const [rangeDays, setRangeDays] = useState<(typeof RANGE_OPTIONS)[number]>(30);
-  const trafficSlice = DAILY_TRAFFIC.slice(-rangeDays);
-  const signupsSlice = DAILY_SIGNUPS.slice(-rangeDays);
+  const [loading, setLoading] = useState(true);
+  const [dauMau, setDauMau] = useState<{ dau: number; mau: number } | null>(null);
+  const [traffic, setTraffic] = useState<DailySeriesPoint[]>([]);
+  const [signups, setSignups] = useState<DailySeriesPoint[]>([]);
+  const [funnel, setFunnel] = useState<{ name: string; value: number }[]>([]);
+  const [topPins, setTopPins] = useState<{ id: string; name: string; views: number }[]>([]);
+  const [topDestinations, setTopDestinations] = useState<TopDestination[]>([]);
+  const [topOperators, setTopOperators] = useState<TopOperator[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      adminApi.dauMau(),
+      adminApi.dailyActiveUsers(rangeDays),
+      adminApi.dailySignups(rangeDays),
+      adminApi.viewToBookingFunnel(rangeDays),
+      adminApi.topPins(rangeDays),
+      adminApi.topDestinations(),
+      adminApi.topOperators(),
+    ]).then(([dm, dau, su, fn, pins, dest, ops]) => {
+      if (!active) return;
+      setDauMau(dm);
+      setTraffic(dau);
+      setSignups(su);
+      setFunnel(fn);
+      setTopPins(pins);
+      setTopDestinations(dest);
+      setTopOperators(ops);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [rangeDays]);
+
+  const conversionRate =
+    funnel.length && funnel[0].value > 0 ? ((funnel[funnel.length - 1].value / funnel[0].value) * 100).toFixed(1) : '0.0';
 
   return (
     <AdminLayout>
@@ -301,9 +291,9 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-          <MetricCard label="Daily Active Users" value="1,240" sub="▲ 4% vs yesterday" />
-          <MetricCard label="Monthly Active Users" value="8,420" sub="▲ 6% this month" />
-          <MetricCard label="View → Booking Rate" value="5.4%" />
+          <MetricCard label="Daily Active Users" value={loading ? '—' : String(dauMau?.dau ?? 0)} />
+          <MetricCard label="Monthly Active Users" value={loading ? '—' : String(dauMau?.mau ?? 0)} />
+          <MetricCard label="View → Booking Rate" value={loading ? '—' : `${conversionRate}%`} />
         </div>
 
         <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -315,7 +305,10 @@ export default function AnalyticsPage() {
               <button
                 key={days}
                 type="button"
-                onClick={() => setRangeDays(days)}
+                onClick={() => {
+                  setLoading(true);
+                  setRangeDays(days);
+                }}
                 className="px-3.5 py-1.5 rounded-full text-[12.5px] font-bold transition-colors cursor-pointer"
                 style={rangeDays === days ? { background: '#1b7a3d', color: '#fff' } : { color: '#3d3229' }}
               >
@@ -336,7 +329,11 @@ export default function AnalyticsPage() {
               </p>
             </div>
           </div>
-          <TrafficChart data={trafficSlice} gradientId="trafficFill" color="#1b7a3d" valueLabel="active users" />
+          {loading ? (
+            <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>Loading…</p>
+          ) : (
+            <TrafficChart data={traffic} gradientId="trafficFill" color="#1b7a3d" valueLabel="active users" />
+          )}
         </div>
 
         <div className="bg-white rounded-2xl border border-[#ede8dc] p-6 mb-6">
@@ -350,7 +347,11 @@ export default function AnalyticsPage() {
               </p>
             </div>
           </div>
-          <TrafficChart data={signupsSlice} gradientId="signupsFill" color="#f2a93b" valueLabel="new sign-ups" />
+          {loading ? (
+            <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>Loading…</p>
+          ) : (
+            <TrafficChart data={signups} gradientId="signupsFill" color="#f2a93b" valueLabel="new sign-ups" />
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
@@ -358,13 +359,28 @@ export default function AnalyticsPage() {
             <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
               Top Destinations
             </h2>
-            <BarChart items={TOP_DESTINATIONS} valueLabel="bookings" />
+            {loading ? (
+              <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>Loading…</p>
+            ) : (
+              <BarChart
+                items={topDestinations.map((d) => ({ name: d.destination, value: d.bookings_count }))}
+                valueLabel="bookings"
+              />
+            )}
           </div>
           <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
             <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
               Top Operators
             </h2>
-            <BarChart items={TOP_OPERATORS} valueLabel="bookings" color="#f2a93b" />
+            {loading ? (
+              <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>Loading…</p>
+            ) : (
+              <BarChart
+                items={topOperators.map((o) => ({ name: o.operator_name, value: o.bookings_count }))}
+                valueLabel="bookings"
+                color="#f2a93b"
+              />
+            )}
           </div>
         </div>
 
@@ -373,14 +389,22 @@ export default function AnalyticsPage() {
             <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
               View → Booking Funnel
             </h2>
-            <BarChart items={FUNNEL} valueLabel="users" color="#f2a93b" />
+            {loading ? (
+              <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>Loading…</p>
+            ) : (
+              <BarChart items={funnel} valueLabel="users" color="#f2a93b" />
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
             <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
               Most-Engaged Map Pins
             </h2>
-            <BarChart items={TOP_PINS} valueLabel="views" />
+            {loading ? (
+              <p className="text-[13.5px] text-[#8a8a85] py-8 text-center" style={{ fontFamily: 'var(--font-inter)' }}>Loading…</p>
+            ) : (
+              <BarChart items={topPins.map((p) => ({ name: p.name, value: p.views }))} valueLabel="views" />
+            )}
           </div>
         </div>
       </div>

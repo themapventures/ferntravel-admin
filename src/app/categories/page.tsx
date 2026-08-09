@@ -1,39 +1,71 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
-import { MOCK_CATEGORIES } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
 import type { Category } from '@/types/admin';
 
 type FilterKey = 'all' | 'tour' | 'trail';
 
+function slugify(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState(MOCK_CATEGORIES);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKey>('all');
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<'tour' | 'trail'>('tour');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const refresh = () => {
+    adminApi.listCategoriesAdmin().then((rows) => {
+      setCategories(rows);
+      setLoading(false);
+    });
+  };
+
+  useEffect(() => {
+    refresh();
+  }, []);
 
   const filtered = categories.filter((c) => filter === 'all' || c.type === filter);
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     const trimmed = newName.trim();
     if (!trimmed) return;
-    const category: Category = {
-      id: `local-${Date.now()}`,
-      name: trimmed,
-      slug: trimmed.toLowerCase().replace(/\s+/g, '-'),
-      type: newType,
-      is_active: true,
-      created_at: new Date().toISOString(),
-    };
-    setCategories((prev) => [...prev, category]);
-    setNewName('');
-    setShowNew(false);
+    setSaving(true);
+    setError(null);
+    try {
+      await adminApi.createCategory({ name: trimmed, slug: slugify(trimmed), type: newType });
+      setNewName('');
+      setShowNew(false);
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create category.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleToggleActive = (id: string) => {
-    setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, is_active: !c.is_active } : c)));
+  const handleToggleActive = async (c: Category) => {
+    try {
+      if (c.is_active) {
+        await adminApi.deactivateCategory(c.id);
+      } else {
+        await adminApi.updateCategory(c.id, { is_active: true });
+      }
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update category.');
+    }
   };
 
   return (
@@ -89,14 +121,20 @@ export default function CategoriesPage() {
             </div>
             <button
               type="button"
-              disabled={!newName.trim()}
+              disabled={!newName.trim() || saving}
               onClick={handleCreate}
               className="px-5 py-2.5 rounded-full text-[13px] font-bold text-white cursor-pointer disabled:opacity-50"
               style={{ background: '#1b7a3d' }}
             >
-              Create
+              {saving ? 'Creating…' : 'Create'}
             </button>
           </div>
+        )}
+
+        {error && (
+          <p className="text-[13px] mb-4" style={{ color: '#b3432f', fontFamily: 'var(--font-inter)' }}>
+            {error}
+          </p>
         )}
 
         {/* Filter tabs */}
@@ -130,7 +168,14 @@ export default function CategoriesPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((c) => (
+              {loading && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Loading…
+                  </td>
+                </tr>
+              )}
+              {!loading && filtered.map((c) => (
                 <tr key={c.id} className="border-b border-[#f5f1e8] last:border-0 hover:bg-[#faf7f2] transition-colors">
                   <td className="px-4 py-3 text-[13.5px] font-semibold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
                     {c.name}
@@ -151,7 +196,7 @@ export default function CategoriesPage() {
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() => handleToggleActive(c.id)}
+                      onClick={() => handleToggleActive(c)}
                       className="text-[12.5px] font-bold px-4 py-1.5 rounded-full cursor-pointer"
                       style={{ background: '#fff', color: '#3d3229', border: '1px solid #ede8dc' }}
                     >

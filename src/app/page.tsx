@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
-import { MOCK_STATS, MOCK_TRAILS, MOCK_OPERATORS, MOCK_AUDIT_LOG } from '@/lib/mock-data';
+import * as adminApi from '@/lib/admin-api';
+import type { AdminStats, TrailLocation, TourOperator, AuditLogEntry } from '@/types/admin';
 
 function timeAgo(iso: string) {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -34,20 +35,77 @@ function StatCard({ label, value, sub, tone }: { label: string; value: string | 
 }
 
 const ACTION_VERB: Record<string, string> = {
-  approve: 'approved',
-  reject: 'rejected',
-  suspend: 'suspended',
-  reinstate: 'reinstated',
-  view: 'looked up',
-  invite: 'invited',
-  remove: 'removed',
-  edit: 'edited',
+  'operator.approved': 'approved operator',
+  'operator.rejected': 'rejected operator',
+  'operator.suspended': 'suspended operator',
+  'operator.reinstated': 'reinstated operator',
+  'trail.approved': 'approved trail/location',
+  'trail.rejected': 'rejected trail/location',
+  'trail.edited': 'edited trail/location',
+  'user.blocked': 'suspended user',
+  'user.unblocked': 'reinstated user',
+  'user.deleted': 'deleted user',
+  'user.created': 'created a new account',
+  'user.password_reset_sent': 'sent a password reset to',
+  'admin.created': 'created a new admin',
+  'admin.invited': 'invited an admin',
+  'admin.role_changed': 'changed an admin role',
+  'category.created': 'created category',
+  'category.updated': 'updated category',
+  'category.deactivated': 'deactivated category',
+  'review.moderated': 'moderated a review',
 };
 
+function describeEntry(entry: AuditLogEntry) {
+  const verb = ACTION_VERB[entry.action] ?? entry.action;
+  const meta = entry.metadata as { email?: string; name?: string; slug?: string } | null;
+  const label = meta?.email ?? meta?.name ?? meta?.slug ?? (entry.target_id ? `#${entry.target_id.slice(0, 8)}` : '');
+  return { verb, label };
+}
+
 export default function DashboardPage() {
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [pendingTrails, setPendingTrails] = useState<TrailLocation[]>([]);
+  const [pendingOperators, setPendingOperators] = useState<TourOperator[]>([]);
+  const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
+  const [flaggedCount, setFlaggedCount] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
   const [now] = useState(() => Date.now());
-  const pendingTrails = MOCK_TRAILS.filter((t) => t.verification_status === 'pending');
-  const pendingOperators = MOCK_OPERATORS.filter((o) => o.verification_status === 'pending');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      adminApi.getAdminStats(),
+      adminApi.listTrails({ limit: 3, verification_status: 'pending' }),
+      adminApi.listOperators({ limit: 20, verification_status: 'pending' }),
+      adminApi.getAuditLog({ limit: 6 }),
+      adminApi.listFlaggedReviews().catch(() => []),
+    ]).then(([s, trails, operators, audit, flagged]) => {
+      if (!active) return;
+      setStats(s);
+      setPendingTrails(trails.data);
+      setPendingOperators(operators.data);
+      setAuditLog(audit.data);
+      setFlaggedCount(flagged.length);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading || !stats) {
+    return (
+      <AdminLayout>
+        <div className="px-6 md:px-10 py-8">
+          <p className="text-[14px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+            Loading dashboard…
+          </p>
+        </div>
+      </AdminLayout>
+    );
+  }
+
   const oldestTrailDays = pendingTrails.length
     ? Math.max(...pendingTrails.map((t) => Math.floor((now - new Date(t.created_at).getTime()) / (1000 * 60 * 60 * 24))))
     : 0;
@@ -69,7 +127,7 @@ export default function DashboardPage() {
           <Link href="/verification">
             <StatCard
               label="Trails Pending"
-              value={MOCK_STATS.pending_trail_verifications}
+              value={stats.pending_trail_verifications}
               sub={pendingTrails.length ? `Oldest: ${oldestTrailDays} days` : undefined}
               tone="amber"
             />
@@ -77,15 +135,15 @@ export default function DashboardPage() {
           <Link href="/operators">
             <StatCard
               label="Operator Registrations"
-              value={MOCK_STATS.pending_operator_verifications}
+              value={stats.pending_operator_verifications}
               sub={pendingOperators.length ? 'Needs review' : undefined}
               tone="amber"
             />
           </Link>
           <Link href="/reviews">
-            <StatCard label="Flagged Reviews" value={MOCK_STATS.flagged_reviews} sub={MOCK_STATS.flagged_reviews ? 'Needs moderation' : undefined} tone="red" />
+            <StatCard label="Flagged Reviews" value={flaggedCount ?? '—'} sub={flaggedCount ? 'Needs moderation' : undefined} tone="red" />
           </Link>
-          <StatCard label="Total Users" value={MOCK_STATS.active_users.toLocaleString()} sub="▲ 6% this month" />
+          <StatCard label="Active Users" value={stats.active_users.toLocaleString()} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -100,37 +158,43 @@ export default function DashboardPage() {
                   View all &rsaquo;
                 </Link>
               </div>
-              <div className="flex flex-col divide-y divide-[#ede8dc]">
-                {pendingTrails.slice(0, 3).map((trail) => (
-                  <Link
-                    key={trail.id}
-                    href={`/verification/${trail.id}`}
-                    className="py-3 flex items-center gap-3 hover:bg-[#faf7f2] -mx-2 px-2 rounded-lg transition-colors"
-                  >
-                    <div className="w-11 h-11 rounded-lg bg-[#e8f2ec] flex items-center justify-center shrink-0 text-[#1b7a3d]">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 20l6-9 4 5 3-4 5 8H3z" />
-                        <circle cx="17" cy="6" r="2" />
-                      </svg>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[13.5px] font-semibold text-[#3d3229] truncate" style={{ fontFamily: 'var(--font-inter)' }}>
-                        {trail.name}{' '}
-                        <span className="text-[11px] font-normal text-[#8a8a85] capitalize">({trail.type})</span>
-                      </p>
-                      <p className="text-[12px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
-                        Submitted by {trail.uploaded_by_name} · {timeAgo(trail.created_at)}
-                      </p>
-                    </div>
-                    <span
-                      className="text-[12px] font-bold px-3 py-1.5 rounded-full text-white shrink-0"
-                      style={{ background: '#1b7a3d' }}
+              {pendingTrails.length === 0 ? (
+                <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                  Nothing pending right now.
+                </p>
+              ) : (
+                <div className="flex flex-col divide-y divide-[#ede8dc]">
+                  {pendingTrails.slice(0, 3).map((trail) => (
+                    <Link
+                      key={trail.id}
+                      href={`/verification/${trail.id}`}
+                      className="py-3 flex items-center gap-3 hover:bg-[#faf7f2] -mx-2 px-2 rounded-lg transition-colors"
                     >
-                      Review
-                    </span>
-                  </Link>
-                ))}
-              </div>
+                      <div className="w-11 h-11 rounded-lg bg-[#e8f2ec] flex items-center justify-center shrink-0 text-[#1b7a3d]">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M3 20l6-9 4 5 3-4 5 8H3z" />
+                          <circle cx="17" cy="6" r="2" />
+                        </svg>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[13.5px] font-semibold text-[#3d3229] truncate" style={{ fontFamily: 'var(--font-inter)' }}>
+                          {trail.name}{' '}
+                          <span className="text-[11px] font-normal text-[#8a8a85] capitalize">({trail.type})</span>
+                        </p>
+                        <p className="text-[12px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                          Submitted by {trail.uploaded_by_name} · {timeAgo(trail.created_at)}
+                        </p>
+                      </div>
+                      <span
+                        className="text-[12px] font-bold px-3 py-1.5 rounded-full text-white shrink-0"
+                        style={{ background: '#1b7a3d' }}
+                      >
+                        Review
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Operators preview */}
@@ -184,18 +248,27 @@ export default function DashboardPage() {
             <h2 className="text-[16px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
               Recent Activity
             </h2>
-            <div className="flex flex-col divide-y divide-[#ede8dc]">
-              {MOCK_AUDIT_LOG.map((entry) => (
-                <div key={entry.id} className="py-3">
-                  <p className="text-[13px] text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
-                    <strong>{entry.actor_name}</strong> {ACTION_VERB[entry.action] ?? entry.action} <strong>{entry.target_label}</strong>
-                  </p>
-                  <p className="text-[11.5px] text-[#8a8a85] mt-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
-                    {timeAgo(entry.created_at)}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {auditLog.length === 0 ? (
+              <p className="text-[13.5px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                No admin activity yet.
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y divide-[#ede8dc]">
+                {auditLog.map((entry) => {
+                  const { verb, label } = describeEntry(entry);
+                  return (
+                    <div key={entry.id} className="py-3">
+                      <p className="text-[13px] text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
+                        {verb} {label && <strong>{label}</strong>}
+                      </p>
+                      <p className="text-[11.5px] text-[#8a8a85] mt-0.5" style={{ fontFamily: 'var(--font-inter)' }}>
+                        {timeAgo(entry.created_at)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
