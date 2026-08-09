@@ -119,7 +119,7 @@ function NavGroup({ label, items, pathname }: { label: string; items: NavItem[];
     <div className="mb-5">
       <p
         className="px-4 mb-1.5 text-[10.5px] font-bold uppercase tracking-wider"
-        style={{ color: 'rgba(255,255,255,0.35)', fontFamily: 'var(--font-inter)' }}
+        style={{ color: 'rgba(255,255,255,0.55)', fontFamily: 'var(--font-inter)' }}
       >
         {label}
       </p>
@@ -132,7 +132,7 @@ function NavGroup({ label, items, pathname }: { label: string; items: NavItem[];
               <div
                 key={item.label}
                 className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl cursor-not-allowed"
-                style={{ color: 'rgba(255,255,255,0.28)' }}
+                style={{ color: 'rgba(255,255,255,0.42)' }}
                 title="Coming soon"
               >
                 <span className="flex items-center gap-3">
@@ -151,11 +151,11 @@ function NavGroup({ label, items, pathname }: { label: string; items: NavItem[];
               className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl transition-colors"
               style={
                 isActive
-                  ? { background: '#1b7a3d', color: '#fff' }
-                  : { color: 'rgba(255,255,255,0.68)' }
+                  ? { background: '#f2a93b', color: '#1a1a1a' }
+                  : { color: 'rgba(255,255,255,0.82)' }
               }
               onMouseEnter={(e) => {
-                if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
+                if (!isActive) e.currentTarget.style.background = 'rgba(255,255,255,0.10)';
               }}
               onMouseLeave={(e) => {
                 if (!isActive) e.currentTarget.style.background = 'transparent';
@@ -171,8 +171,8 @@ function NavGroup({ label, items, pathname }: { label: string; items: NavItem[];
                 <span
                   className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center"
                   style={{
-                    background: isActive ? 'rgba(255,255,255,0.25)' : '#f2a93b',
-                    color: isActive ? '#fff' : '#1a1a1a',
+                    background: isActive ? 'rgba(26,26,26,0.2)' : '#f2a93b',
+                    color: isActive ? '#1a1a1a' : '#1a1a1a',
                   }}
                 >
                   {item.badge}
@@ -216,8 +216,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-[#faf7f2] flex">
       {/* Sidebar */}
       <aside
-        className="hidden md:flex w-[248px] shrink-0 flex-col h-screen sticky top-0"
-        style={{ background: '#17140f' }}
+        className="hidden md:flex w-[280px] shrink-0 flex-col h-screen sticky top-0"
+        style={{ background: '#146030' }}
       >
         <div className="flex items-center gap-2.5 px-5 py-5">
           <Image src="/assets/logo-nav.png" alt="Fernweh logo" width={26} height={24} className="object-contain" />
@@ -242,8 +242,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="px-3 py-4" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
           <div className="flex items-center gap-3 px-2 py-2">
             <div
-              className="w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 font-bold text-[12px]"
-              style={{ background: '#1b7a3d', fontFamily: 'var(--font-inter)' }}
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[12px]"
+              style={{ background: '#f2a93b', color: '#1a1a1a', fontFamily: 'var(--font-inter)' }}
             >
               {(user.full_name ?? user.email).slice(0, 2).toUpperCase()}
             </div>
