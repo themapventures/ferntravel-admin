@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // if the account isn't admin/developer. That keeps a single source of truth for "is this
   // actually an admin" (the real backend row) instead of trusting anything client-side.
   const signInWithPassword = useCallback(async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
 
     const profile = await apiFetch<Profile>('/auth/me').catch(() => null);
