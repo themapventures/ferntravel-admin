@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+:root {
+  --color-forest: #1b7a3d;
+  --color-deep-forest: #0f4d28;
+  --color-orange: #f2a93b;
+  --color-mint: #c8e6d0;
+  --color-cream: #faf7f2;
+  --color-charcoal: #3d3229;
+  --color-muted: #8a8a85;
+  --color-border: #ede8dc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-inter), sans-serif;
+  color: var(--color-charcoal);
+  background: var(--color-cream);
+}
+
+.font-poppins {
+  font-family: var(--font-poppins), sans-serif;
+}
