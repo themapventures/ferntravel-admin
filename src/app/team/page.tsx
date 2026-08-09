@@ -158,8 +158,8 @@ export default function TeamPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-[#ede8dc]">
-                {['Name', 'Role', 'Last Active', ''].map((h) => (
-                  <th key={h} className="text-left px-6 py-2.5 text-[11px] font-bold uppercase tracking-wider text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                {['Name', 'Role', 'Last Active', ''].map((h, i) => (
+                  <th key={`${h}-${i}`} className="text-left px-6 py-2.5 text-[11px] font-bold uppercase tracking-wider text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
                     {h}
                   </th>
                 ))}

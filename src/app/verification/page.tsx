@@ -104,9 +104,9 @@ export default function VerificationQueuePage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-[#ede8dc]">
-                {['', 'Name', 'Type', 'Submitted By', 'Submitted', 'Trust', ''].map((h) => (
+                {['', 'Name', 'Type', 'Submitted By', 'Submitted', 'Trust', ''].map((h, i) => (
                   <th
-                    key={h}
+                    key={`${h}-${i}`}
                     className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[#8a8a85]"
                     style={{ fontFamily: 'var(--font-inter)' }}
                   >

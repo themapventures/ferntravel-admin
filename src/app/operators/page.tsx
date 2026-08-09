@@ -85,9 +85,9 @@ export default function OperatorsPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-[#ede8dc]">
-                {['Operator', 'Status', 'Tours', 'Rating', 'Joined', ''].map((h) => (
+                {['Operator', 'Status', 'Tours', 'Rating', 'Joined', ''].map((h, i) => (
                   <th
-                    key={h}
+                    key={`${h}-${i}`}
                     className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[#8a8a85]"
                     style={{ fontFamily: 'var(--font-inter)' }}
                   >

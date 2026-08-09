@@ -122,8 +122,8 @@ export default function CategoriesPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-[#ede8dc]">
-                {['Name', 'Applies To', 'Status', ''].map((h) => (
-                  <th key={h} className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                {['Name', 'Applies To', 'Status', ''].map((h, i) => (
+                  <th key={`${h}-${i}`} className="text-left px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
                     {h}
                   </th>
                 ))}

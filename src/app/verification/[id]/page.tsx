@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
+import PinMap from '@/components/PinMap';
 import { MOCK_TRAILS } from '@/lib/mock-data';
 
 function Field({ label, value, editable, onChange }: { label: string; value: string; editable: boolean; onChange: (v: string) => void }) {
@@ -201,17 +202,30 @@ export default function ReviewSubmissionPage() {
 
             {/* Pin location */}
             <div className="bg-white rounded-2xl border border-[#ede8dc] p-6">
-              <h2 className="text-[15px] font-bold text-[#3d3229] mb-4" style={{ fontFamily: 'var(--font-poppins)' }}>
-                Pin Location
-              </h2>
-              <div className="rounded-xl overflow-hidden mb-4 relative h-[260px] bg-[#e8f2ec] flex items-center justify-center">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1b7a3d" strokeWidth="2">
-                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z" />
-                  <circle cx="12" cy="10" r="3" />
-                </svg>
-                <p className="absolute bottom-3 text-[11.5px] text-[#5d5d5a]" style={{ fontFamily: 'var(--font-inter)' }}>
-                  Map preview placeholder — wire up to the real map component later
-                </p>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-[15px] font-bold text-[#3d3229]" style={{ fontFamily: 'var(--font-poppins)' }}>
+                  Pin Location
+                </h2>
+                {editing && (
+                  <span className="text-[11.5px] font-semibold text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                    Drag the pin to correct it
+                  </span>
+                )}
+              </div>
+              <div className="mb-4">
+                <PinMap
+                  lat={Number(lat) || trail.coordinates.lat}
+                  lng={Number(lng) || trail.coordinates.lng}
+                  height={260}
+                  onChange={
+                    editing
+                      ? (coords) => {
+                          setLat(coords.lat.toFixed(6));
+                          setLng(coords.lng.toFixed(6));
+                        }
+                      : undefined
+                  }
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Latitude" value={lat} editable={editing} onChange={setLat} />
