@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/AdminLayout';
 import RowActionsMenu from '@/components/RowActionsMenu';
+import Avatar from '@/components/Avatar';
 import * as adminApi from '@/lib/admin-api';
+import { useAuth } from '@/lib/auth-context';
 import type { AdminAccount, AdminSubRole, AuditLogEntry } from '@/types/admin';
 
 const ROLE_LABEL: Record<AdminSubRole, string> = {
@@ -58,6 +60,7 @@ function describeEntry(entry: AuditLogEntry) {
 }
 
 export default function TeamPage() {
+  const { user: currentUser } = useAuth();
   const [team, setTeam] = useState<AdminAccount[]>([]);
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +72,12 @@ export default function TeamPage() {
   const [inviteRole, setInviteRole] = useState<AdminSubRole>('moderator');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3500);
+  };
 
   const refresh = () => {
     Promise.all([adminApi.listAdminTeam(), adminApi.getAuditLog({ limit: 10 })]).then(([members, audit]) => {
@@ -114,8 +123,9 @@ export default function TeamPage() {
     try {
       await adminApi.changeAdminRole(member.id, role);
       refresh();
+      showToast(`${member.full_name ?? member.email} is now ${ROLE_LABEL[role]}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to change role.');
+      showToast(err instanceof Error ? err.message : 'Failed to change role.');
     }
   };
 
@@ -266,17 +276,11 @@ export default function TeamPage() {
               )}
               {!loading && team.map((member) => {
                 const tone = member.admin_sub_role ? ROLE_TONE[member.admin_sub_role] : { bg: '#f5f1e8', fg: '#8a8a85' };
-                const initials = (member.full_name ?? member.email).slice(0, 2).toUpperCase();
                 return (
                   <tr key={member.id} className="border-b border-[#f5f1e8] last:border-0 hover:bg-[#faf7f2] transition-colors">
                     <td className="px-6 py-3">
                       <div className="flex items-center gap-3">
-                        <div
-                          className="w-8 h-8 rounded-full text-white flex items-center justify-center font-bold text-[11px] shrink-0"
-                          style={{ background: '#1b7a3d', fontFamily: 'var(--font-inter)' }}
-                        >
-                          {initials}
-                        </div>
+                        <Avatar name={member.full_name ?? member.email} photoUrl={member.profile_photo_url} size={32} fontSize={11} />
                         <div>
                           <p className="text-[13.5px] font-semibold text-[#3d3229]" style={{ fontFamily: 'var(--font-inter)' }}>
                             {member.full_name ?? 'Unnamed'}
@@ -299,14 +303,20 @@ export default function TeamPage() {
                       {member.last_active ? timeAgo(member.last_active) : 'Never'}
                     </td>
                     <td className="px-6 py-3 text-right">
-                      <RowActionsMenu
-                        actions={(['super_admin', 'moderator', 'support'] as AdminSubRole[])
-                          .filter((role) => role !== member.admin_sub_role)
-                          .map((role) => ({
-                            label: `Make ${ROLE_LABEL[role]}`,
-                            onClick: () => handleChangeRole(member, role),
-                          }))}
-                      />
+                      {member.id === currentUser?.id ? (
+                        <span className="text-[12px] text-[#8a8a85]" style={{ fontFamily: 'var(--font-inter)' }}>
+                          You
+                        </span>
+                      ) : (
+                        <RowActionsMenu
+                          actions={(['super_admin', 'moderator', 'support'] as AdminSubRole[])
+                            .filter((role) => role !== member.admin_sub_role)
+                            .map((role) => ({
+                              label: `Make ${ROLE_LABEL[role]}`,
+                              onClick: () => handleChangeRole(member, role),
+                            }))}
+                        />
+                      )}
                     </td>
                   </tr>
                 );
@@ -378,6 +388,14 @@ export default function TeamPage() {
           </div>
         </div>
       </div>
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-[#1a1a1a] text-white px-5 py-3 rounded-xl shadow-lg">
+          <p className="text-[13.5px] font-semibold" style={{ fontFamily: 'var(--font-inter)' }}>
+            {toast}
+          </p>
+        </div>
+      )}
     </AdminLayout>
   );
 }

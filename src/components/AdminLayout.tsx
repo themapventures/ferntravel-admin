@@ -8,6 +8,7 @@ import { useRequireAuth } from '@/lib/use-require-auth';
 import { useAuth } from '@/lib/auth-context';
 import * as adminApi from '@/lib/admin-api';
 import PageTransition from './PageTransition';
+import Avatar from './Avatar';
 
 interface NavItem {
   label: string;
@@ -42,6 +43,7 @@ function useSidebarBadges() {
 const PLATFORM_ITEMS: NavItem[] = [
   { label: 'Analytics', href: '/analytics', enabled: true },
   { label: 'Team & Permissions', href: '/team', enabled: true },
+  { label: 'Settings', href: '/settings', enabled: true },
 ];
 
 function DashboardIcon() {
@@ -119,6 +121,15 @@ function TeamIcon() {
   );
 }
 
+function SettingsIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
+}
+
 const ICONS: Record<string, () => React.ReactNode> = {
   Dashboard: DashboardIcon,
   'Verification Queue': QueueIcon,
@@ -128,6 +139,7 @@ const ICONS: Record<string, () => React.ReactNode> = {
   Categories: CategoriesIcon,
   Analytics: AnalyticsIcon,
   'Team & Permissions': TeamIcon,
+  Settings: SettingsIcon,
 };
 
 function NavGroup({ label, items, pathname }: { label: string; items: NavItem[]; pathname: string }) {
@@ -266,13 +278,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <div className="px-3 py-4" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[12px]"
-              style={{ background: '#f2a93b', color: '#1a1a1a', fontFamily: 'var(--font-inter)' }}
-            >
-              {(user.full_name ?? user.email).slice(0, 2).toUpperCase()}
-            </div>
+          <Link href="/settings" className="flex items-center gap-3 px-2 py-2 rounded-lg transition-colors hover:bg-white/5">
+            <Avatar name={user.full_name ?? user.email} photoUrl={user.profile_photo_url} size={36} />
             <div className="min-w-0">
               <p className="text-[13px] font-bold text-white truncate" style={{ fontFamily: 'var(--font-inter)' }}>
                 {user.full_name ?? user.email}
@@ -281,7 +288,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 {roleLabel}
               </p>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={() => signOut().then(() => router.push('/login'))}

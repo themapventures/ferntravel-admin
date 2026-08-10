@@ -134,6 +134,7 @@ export interface AdminAccount {
   id: string;
   full_name: string | null;
   email: string;
+  profile_photo_url: string | null;
   admin_sub_role: AdminSubRole | null;
   last_active: string | null;
 }
