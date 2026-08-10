@@ -201,3 +201,14 @@ export function viewToBookingFunnel(days: number) {
 export function topPins(days: number) {
   return apiFetch<{ id: string; name: string; views: number }[]>(`/admin/analytics/top-pins${qs({ days })}`);
 }
+
+// Self-service profile (auth/me is shared with the customer/operator apps, reused here)
+export function updateOwnProfile(body: { full_name?: string; profile_photo_url?: string }) {
+  return apiFetch<import('@/types/api').Profile>('/auth/me', { method: 'PATCH', body });
+}
+export function uploadAvatar(file: File) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('purpose', 'profile_photo');
+  return apiFetch<{ url: string }>('/media/upload', { method: 'POST', body: form });
+}

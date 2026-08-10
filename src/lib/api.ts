@@ -2,6 +2,19 @@ import { supabase } from './supabase';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL!;
 
+// A request that's still 401 after a refresh attempt means the session is genuinely dead
+// (refresh token itself invalid/expired, or the backend restarted and no longer recognizes
+// it) — not something a retry fixes. Force back to /login instead of leaving the app stuck
+// on a screen that will keep failing every call.
+function forceReauth() {
+  if (typeof window === 'undefined') return;
+  supabase.auth.signOut().finally(() => {
+    if (!window.location.pathname.startsWith('/login')) {
+      window.location.href = '/login';
+    }
+  });
+}
+
 export class ApiError extends Error {
   code: string;
   status: number;
@@ -70,6 +83,7 @@ export async function apiFetch<T = unknown>(
     if (!error && data.session) {
       res = await doFetch({ Authorization: `Bearer ${data.session.access_token}` });
     }
+    if (res.status === 401) forceReauth();
   }
 
   return parseResponse(res) as Promise<T>;
@@ -105,6 +119,7 @@ export async function apiFetchEnvelope<T = unknown>(
     if (!error && data.session) {
       res = await doFetch({ Authorization: `Bearer ${data.session.access_token}` });
     }
+    if (res.status === 401) forceReauth();
   }
 
   return parseBody(res) as Promise<T>;
