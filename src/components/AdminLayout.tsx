@@ -42,7 +42,6 @@ function useSidebarBadges() {
 
 const PLATFORM_ITEMS: NavItem[] = [
   { label: 'Analytics', href: '/analytics', enabled: true },
-  { label: 'Spatial Analysis', href: '/spatial', enabled: true },
   { label: 'Team & Permissions', href: '/team', enabled: true },
   { label: 'Settings', href: '/settings', enabled: true },
 ];
@@ -113,15 +112,6 @@ function AnalyticsIcon() {
   );
 }
 
-function SpatialIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z" />
-      <path d="M8 2v16M16 6v16" />
-    </svg>
-  );
-}
-
 function TeamIcon() {
   return (
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -148,7 +138,6 @@ const ICONS: Record<string, () => React.ReactNode> = {
   'Reviews & Moderation': ReviewsIcon,
   Categories: CategoriesIcon,
   Analytics: AnalyticsIcon,
-  'Spatial Analysis': SpatialIcon,
   'Team & Permissions': TeamIcon,
   Settings: SettingsIcon,
 };
